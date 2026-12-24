@@ -5,4 +5,6 @@ roof = cone(60, 0, 28, 4) | mat("roofbrown", color=(0.49, 0.35, 0.24)) | rot(0, 
 door = box(22, 4, 40) | mat("wooddark", color=(0.35, 0.24, 0.15)) | move(0, -38, 20)
 win1 = box(24, 4, 22) | mat("dark", color=(0.13, 0.13, 0.16)) | move(-28, -38, 34)
 win2 = box(24, 4, 22) | mat("dark", color=(0.13, 0.13, 0.16)) | move(28, -38, 34)
-house_c = walls | add(roof) | add(door) | add(win1) | add(win2)
+chimney = box(10, 10, 24) | mat("brick", color=(0.69, 0.35, 0.25)) | move(20, 8, 78)
+chimcap = box(14, 14, 4) | mat("dark", color=(0.13, 0.13, 0.16)) | move(20, 8, 92)
+house_c = walls | add(roof) | add(door) | add(win1) | add(win2) | add(chimney) | add(chimcap)

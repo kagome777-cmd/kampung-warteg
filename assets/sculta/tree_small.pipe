@@ -1,5 +1,6 @@
-# Pohon kecil (small tree) — single round canopy + box trunk.
-# Base at z=0.
+# Pohon kecil (small tree) — broad flat canopy + box trunk.
+# The canopy is squashed wider than tall so it reads as a broadleaf tree,
+# not a ball. Base at z=0.
 trunk = box(8, 8, 18) | mat("trunk", color=(0.42, 0.29, 0.18)) | move(0, 0, 9)
-blob1 = icosphere(21, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | move(0, 0, 33)
+blob1 = icosphere(21, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | scale(1.18, 1.18, 0.82) | move(0, 0, 32)
 tree_small = trunk | add(blob1)

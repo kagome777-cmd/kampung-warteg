@@ -110,6 +110,8 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let staticScene = null;
   let staticSeed = -1;
+  // Fill-string cache, persistent across frames (see fillFor in draw()).
+  const fillCache = new Map();
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -224,6 +226,11 @@ export function createRenderer(canvas) {
     const M = 160;
     minX -= M; maxX += M; minZ -= M; maxZ += M;
     const inView = (tri) => {
+      // Static tris carry a precomputed XZ bbox at indices 20-23
+      // (see finalizeTris); dynamic tris fall back to computing it.
+      if (tri.length >= 24) {
+        return tri[21] >= minX && tri[20] <= maxX && tri[23] >= minZ && tri[22] <= maxZ;
+      }
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let i = 0; i < 3; i++) {
         x0 = Math.min(x0, tri[i * 3]); x1 = Math.max(x1, tri[i * 3]);
@@ -304,12 +311,44 @@ export function createRenderer(canvas) {
     // A draw command: [sx0,sy0,sx1,sy1,sx2,sy2, fillStyle, depth, layer]
     const cmds = [];
     const lightF = 0.55 + 0.45 * light; // global daylight factor
+    // Fill-string cache: the fill depends on (r,g,b, shade) and the per-frame
+    // (lightF, dusk). Quantize shade + lightF so repeated tris share strings
+    // instead of rebuilding `rgb(...)` for every tri every frame.
+    const lq = Math.round(lightF * 40);
+    const duskBit = dusk ? 1 : 0;
+    const wr = dusk ? 1.09 : 1, wb = dusk ? 0.9 : 1;
+    const fBase = lightF * (dusk ? 1.06 : 1);
+    function fillFor(r, g, b, shade) {
+      const sq = Math.round(shade * 40);
+      const key = (((((r * 256 + g) * 256 + b) * 41 + sq) * 41 + lq) * 2) + duskBit;
+      let s = fillCache.get(key);
+      if (s === undefined) {
+        const f = shade * fBase;
+        s = `rgb(${Math.min(255, Math.round(r * f * wr))},${Math.min(255, Math.round(g * f))},${Math.min(255, Math.round(b * f * wb))})`;
+        if (fillCache.size > 8192) fillCache.clear();
+        fillCache.set(key, s);
+      }
+      return s;
+    }
     function emit(tris, layer) {
+      const eye = cam.eye;
+      const ex = eye[0], ey = eye[1], ez = eye[2];
+      const rx = cam.r[0], ry = cam.r[1], rz = cam.r[2];
+      const ux = cam.u[0], uy = cam.u[1], uz = cam.u[2];
+      const fx = cam.f[0], fy = cam.f[1], fz = cam.f[2];
+      const tanH = cam.tanH, tanV = cam.tanV;
+      const halfW = cam.W / 2, halfH = cam.H / 2;
       for (const tri of tris) {
         let shade;
-        if (tri.length > 12) {
-          // Precomputed static tri: normal + sun shade are appended.
-          shade = tri[15];
+        if (tri.length >= 20) {
+          // Precomputed static tri: [.., solid, nx,ny,nz, shade, gx,gy,gz].
+          // Backface-cull closed solids: a face whose raw geometric normal
+          // points away from the eye is hidden inside its own solid.
+          if (tri[12] === 1) {
+            const vx = ex - tri[0], vy = ey - tri[1], vz = ez - tri[2];
+            if (tri[17] * vx + tri[18] * vy + tri[19] * vz < 0) continue;
+          }
+          shade = tri[16];
         } else {
           // Dynamic tri: compute the face normal (world space) for flat shading.
           const ax = tri[3] - tri[0], ay = tri[4] - tri[1], az = tri[5] - tri[2];
@@ -318,20 +357,34 @@ export function createRenderer(canvas) {
           const nl = Math.hypot(nx, ny, nz);
           if (nl < 1e-9) continue;
           nx /= nl; ny /= nl; nz /= nl;
+          if (tri[12] === 1) {
+            const vx = ex - tri[0], vy = ey - tri[1], vz = ez - tri[2];
+            if (nx * vx + ny * vy + nz * vz < 0) continue;
+          }
           if (ny < -0.9) ny = -ny;
           shade = 0.5 + 0.5 * Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
         }
-        const f = shade * lightF * (dusk ? 1.06 : 1);
-        // Warm dusk shift: boost red, mute blue.
-        const wr = dusk ? 1.09 : 1, wb = dusk ? 0.9 : 1;
-        const fill = `rgb(${Math.min(255, Math.round(tri[9] * f * wr))},${Math.min(255, Math.round(tri[10] * f))},${Math.min(255, Math.round(tri[11] * f * wb))})`;
-        const p0 = toCam(cam, [tri[0], tri[1], tri[2]]);
-        const p1 = toCam(cam, [tri[3], tri[4], tri[5]]);
-        const p2 = toCam(cam, [tri[6], tri[7], tri[8]]);
+        const fill = fillFor(tri[9], tri[10], tri[11], shade);
+        // Project the three vertices to camera space as scalars (no array
+        // allocation per vertex — the old toCam/project path allocated ~12
+        // arrays per triangle, ~70k per frame, and the GC dominated the
+        // frame budget in headless software rendering).
+        let dx = tri[0] - ex, dy = tri[1] - ey, dz = tri[2] - ez;
+        const c0x = dx * rx + dy * ry + dz * rz;
+        const c0y = dx * ux + dy * uy + dz * uz;
+        const c0z = dx * fx + dy * fy + dz * fz;
+        dx = tri[3] - ex; dy = tri[4] - ey; dz = tri[5] - ez;
+        const c1x = dx * rx + dy * ry + dz * rz;
+        const c1y = dx * ux + dy * uy + dz * uz;
+        const c1z = dx * fx + dy * fy + dz * fz;
+        dx = tri[6] - ex; dy = tri[7] - ey; dz = tri[8] - ez;
+        const c2x = dx * rx + dy * ry + dz * rz;
+        const c2y = dx * ux + dy * uy + dz * uz;
+        const c2z = dx * fx + dy * fy + dz * fz;
         // Clip whenever any vertex is behind the near plane (a big ground
         // quad straddles it); otherwise project directly.
-        if (p0[2] < NEAR || p1[2] < NEAR || p2[2] < NEAR) {
-          const clipped = clipTri(p0, p1, p2);
+        if (c0z < NEAR || c1z < NEAR || c2z < NEAR) {
+          const clipped = clipTri([c0x, c0y, c0z], [c1x, c1y, c1z], [c2x, c2y, c2z]);
           for (const ct of clipped) {
             const s0 = project(cam, ct[0]), s1 = project(cam, ct[1]), s2 = project(cam, ct[2]);
             if (!s0 || !s1 || !s2) continue;
@@ -341,14 +394,18 @@ export function createRenderer(canvas) {
           }
           continue;
         }
-        const depth = (p0[2] + p1[2] + p2[2]) / 3;
-        const s0 = project(cam, p0), s1 = project(cam, p1), s2 = project(cam, p2);
-        if (!s0 || !s1 || !s2) continue;
+        const depth = (c0z + c1z + c2z) / 3;
+        const s0x = halfW + (c0x / (c0z * tanH)) * halfW;
+        const s0y = halfH - (c0y / (c0z * tanV)) * halfH;
+        const s1x = halfW + (c1x / (c1z * tanH)) * halfW;
+        const s1y = halfH - (c1y / (c1z * tanV)) * halfH;
+        const s2x = halfW + (c2x / (c2z * tanH)) * halfW;
+        const s2y = halfH - (c2y / (c2z * tanV)) * halfH;
         // Skip sub-pixel triangles (far trees/houses): they cost a fill
         // call but contribute nothing visible.
-        const area = Math.abs((s1[0] - s0[0]) * (s2[1] - s0[1]) - (s2[0] - s0[0]) * (s1[1] - s0[1])) / 2;
+        const area = Math.abs((s1x - s0x) * (s2y - s0y) - (s2x - s0x) * (s1y - s0y)) / 2;
         if (area < 2) continue;
-        cmds.push([s0[0], s0[1], s1[0], s1[1], s2[0], s2[1], fill, depth, layer]);
+        cmds.push([s0x, s0y, s1x, s1y, s2x, s2y, fill, depth, layer]);
       }
     }
     // Ground (layer 0), culled.
@@ -399,17 +456,19 @@ export function createRenderer(canvas) {
       ctx.closePath();
       ctx.fill();
     }
-    // Shadows (translucent dark).
+    // Shadows (translucent dark): batch all shadow triangles into ONE path
+    // and one fill instead of ~260 separate fills — the overlap of two
+    // shadows is a touch less dark than before, imperceptible in practice.
     ctx.globalAlpha = 0.28;
     ctx.fillStyle = '#1a2a12';
+    ctx.beginPath();
     for (const s of shadowCmds) {
-      ctx.beginPath();
       ctx.moveTo(s[0], s[1]);
       ctx.lineTo(s[2], s[3]);
       ctx.lineTo(s[4], s[5]);
       ctx.closePath();
-      ctx.fill();
     }
+    ctx.fill();
     ctx.globalAlpha = 1;
     ctx.restore();
 
@@ -537,6 +596,6 @@ function placeBike(tris, x, z, rotY) {
       const lx = t[i * 3], ly = t[i * 3 + 1], lz = t[i * 3 + 2];
       p.push([lx * c + lz * sn + x, ly, -lx * sn + lz * c + z]);
     }
-    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]], t[12] === 1);
   }
 }

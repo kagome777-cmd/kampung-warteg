@@ -61,14 +61,18 @@ function shadeColor(rgb, f) {
 const SUN = vnorm([0.45, 0.85, 0.55]);
 
 // ---------- mesh helpers ----------
-// A tri is [x0,y0,z0, x1,y1,z1, x2,y2,z2, r,g,b] (Y-up, +Z = south, sRGB).
+// A tri is [x0,y0,z0, x1,y1,z1, x2,y2,z2, r,g,b, solid] (Y-up, +Z = south, sRGB).
 // pushTri computes nothing; shading happens at draw time from the normal.
-function pushTri(tris, a, b, c, rgb) {
-  tris.push([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], rgb[0], rgb[1], rgb[2]]);
+// solid = 1 for faces of a closed solid (box/cylinder/cone/blob/Sculta mesh):
+// the renderer backface-culls those (a face pointing away from the camera is
+// hidden inside its own solid). Single-sided quads (ground, lines, banners,
+// water shimmer) are solid = 0 and are never culled.
+function pushTri(tris, a, b, c, rgb, solid = false) {
+  tris.push([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], rgb[0], rgb[1], rgb[2], solid ? 1 : 0]);
 }
-function pushQuad(tris, a, b, c, d, rgb) {
-  pushTri(tris, a, b, c, rgb);
-  pushTri(tris, a, c, d, rgb);
+function pushQuad(tris, a, b, c, d, rgb, solid = false) {
+  pushTri(tris, a, b, c, rgb, solid);
+  pushTri(tris, a, c, d, rgb, solid);
 }
 // Axis-aligned box centred at (cx,cy,cz), size w (x), h (y), d (z).
 // rotX: optional rotation (radians) around the X axis through pivot [px,py,pz].
@@ -89,12 +93,12 @@ function pushBox(tris, cx, cy, cz, w, h, d, rgb, rotX = 0, pivot = null) {
     });
   }
   const [a, b, c, d2, e, f, g, h2] = v;
-  pushQuad(tris, a, b, c, d2, rgb); // bottom
-  pushQuad(tris, e, h2, g, f, rgb); // top
-  pushQuad(tris, a, e, f, b, rgb); // north (-z)
-  pushQuad(tris, c, g, h2, d2, rgb); // south (+z)
-  pushQuad(tris, a, d2, h2, e, rgb); // west (-x)
-  pushQuad(tris, b, f, g, c, rgb); // east (+x)
+  pushQuad(tris, a, b, c, d2, rgb, true); // bottom
+  pushQuad(tris, e, h2, g, f, rgb, true); // top
+  pushQuad(tris, a, e, f, b, rgb, true); // north (-z)
+  pushQuad(tris, c, g, h2, d2, rgb, true); // south (+z)
+  pushQuad(tris, a, d2, h2, e, rgb, true); // west (-x)
+  pushQuad(tris, b, f, g, c, rgb, true); // east (+x)
 }
 // Triangular prism (pitched roof): base rect w x d at y0, ridge along x at y1.
 // The ridge runs east-west; the two slopes face north/south.
@@ -104,11 +108,11 @@ function pushPrismRoof(tris, cx, y0, cz, w, h, d, rgb) {
   const y1 = y0 + h;
   const rW = [x0, y1, cz], rE = [x1, y1, cz];
   // Gable ends (triangles at x0 / x1).
-  pushTri(tris, [x0, y0, z0], [x0, y0, z1], rW, rgb);
-  pushTri(tris, [x1, y0, z1], [x1, y0, z0], rE, rgb);
+  pushTri(tris, [x0, y0, z0], [x0, y0, z1], rW, rgb, true);
+  pushTri(tris, [x1, y0, z1], [x1, y0, z0], rE, rgb, true);
   // North slope (faces -Z) and south slope (faces +Z).
-  pushQuad(tris, [x0, y0, z0], [x1, y0, z0], rE, rW, rgb);
-  pushQuad(tris, [x1, y0, z1], [x0, y0, z1], rW, rE, rgb);
+  pushQuad(tris, [x0, y0, z0], [x1, y0, z0], rE, rW, rgb, true);
+  pushQuad(tris, [x1, y0, z1], [x0, y0, z1], rW, rE, rgb, true);
 }
 // Low-segment cylinder (n sides) centred at (cx,cy,cz), radius r, height h.
 function pushCyl(tris, cx, cy, cz, r, h, n, rgb) {
@@ -121,10 +125,10 @@ function pushCyl(tris, cx, cy, cz, r, h, n, rgb) {
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    pushQuad(tris, bot[i], bot[j], top[j], top[i], rgb);
+    pushQuad(tris, bot[i], bot[j], top[j], top[i], rgb, true);
   }
   // Top cap as a fan (flat).
-  for (let i = 1; i < n - 1; i++) pushTri(tris, top[0], top[i], top[i + 1], rgb);
+  for (let i = 1; i < n - 1; i++) pushTri(tris, top[0], top[i], top[i + 1], rgb, true);
 }
 // Cone (n sides) with apex at (cx, cy + h/2, cz), base radius r.
 function pushCone(tris, cx, cy, cz, r, h, n, rgb) {
@@ -136,7 +140,7 @@ function pushCone(tris, cx, cy, cz, r, h, n, rgb) {
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    pushTri(tris, base[i], base[j], apex, rgb);
+    pushTri(tris, base[i], base[j], apex, rgb, true);
   }
 }
 // Icosahedron-ish foliage blob: a low-poly sphere made of an octahedron
@@ -151,8 +155,8 @@ function pushBlob(tris, cx, cy, cz, r, rgb) {
   }
   for (let i = 0; i < 6; i++) {
     const j = (i + 1) % 6;
-    pushTri(tris, ring[i], ring[j], top, rgb);
-    pushTri(tris, ring[j], ring[i], bot, rgb);
+    pushTri(tris, ring[i], ring[j], top, rgb, true);
+    pushTri(tris, ring[j], ring[i], bot, rgb, true);
   }
 }
 
@@ -171,7 +175,7 @@ function instanceAsset(tris, name, x, z, rotY = 0, s = 1) {
       const wz = -lx * sn + lz * c;
       p.push([wx + x, ly, wz + z]);
     }
-    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]], true);
   }
 }
 
@@ -240,7 +244,7 @@ function placePerson(tris, personTris, x, z, rotY = 0, s = 1, yOff = 0) {
       const lx = t[i * 3] * s, ly = t[i * 3 + 1] * s, lz = t[i * 3 + 2] * s;
       p.push([lx * c + lz * sn + x, ly + yOff, -lx * sn + lz * c + z]);
     }
-    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]], t[12] === 1);
   }
 }
 
@@ -261,7 +265,7 @@ function buildBike() {
         const [x, y, z] = [t[i * 3], t[i * 3 + 1], t[i * 3 + 2]];
         p.push([x + cx, z + 8, -y + cz]);
       }
-      pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+      pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]], t[12] === 1);
     }
   }
   wheel(-16, 0);
@@ -352,12 +356,16 @@ function buildStatic(map) {
   // Warteg (full scale — the heart of the kampung).
   let [cx, cz] = centre(dc('warteg'));
   building('warteg', cx, cz, 1.0, [0, -110, 120, 100], 'WARTEG', 'WARTEG STALL');
-  // Mosque (full scale).
+  // Mosque (full scale). Sign lowered to y 45 (from 105) so the label
+  // projects below the top HUD bar AND below the rush banner in the rush
+  // shot instead of being cut by either; the hall face carries it.
   [cx, cz] = centre(dc('masjid'));
-  building('mosque', cx, cz, 1.0, [0, -16, 105, 65], 'MASJID', 'MOSQUE');
-  // Ronda post.
+  building('mosque', cx, cz, 1.0, [0, -16, 45, 65], 'MASJID', 'MOSQUE');
+  // Ronda post. Sign raised to y 75 (from 45) so the label projects above
+  // the dialogue panel in the ronda-night shot instead of being half-hidden
+  // behind it; the post is open (no roof), so the label reads as a signpost.
   [cx, cz] = centre(dc('ronda'));
-  building('ronda', cx, cz, 1.0, [0, 63, 45, 55], 'POS RONDA', 'NIGHT POST');
+  building('ronda', cx, cz, 1.0, [0, 63, 75, 55], 'POS RONDA', 'NIGHT POST');
   // Bengkel: workshop (west, 0.7) + coffee shop (east, 0.7).
   [cx, cz] = centre(dc('bengkel'));
   building('workshop', cx - 75, cz, 0.7, [0, 83, 70, 70], 'BENGKEL', 'WORKSHOP & CAFÉ');
@@ -480,6 +488,76 @@ function buildStatic(map) {
       pushTri(objects, [x, y, z], [x + 12, y, z], [x + 6, y - 10, z], c);
     }
   }
+  // South-bank foreground dressing (the empty-grass fix for the lower half
+  // of the motor-dusk and ronda-night shots): the camera sits south of the
+  // player, so the strip south of the river (z 1095-1520) is the foreground.
+  // Fill it with a riverside dirt path, grass patches, flowers and a few low
+  // bushes/stones. Everything is low (<= 12 units) so it never occludes the
+  // player, and the scatter is deterministic (no map change, no logic change).
+  // The band runs to z 1520 (past the map edge at 1152) because the bottom
+  // corners of the frame show ground that far south; the lower half of the
+  // band (z 1250-1520) is the densest, since that is the very bottom of the
+  // motor-dusk frame.
+  function fgHash(n) {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  // Riverside dirt path along the south bank (z 1100-1130), full map width.
+  pushQuad(ground, [0, 0.06, 1100], [W, 0.06, 1100], [W, 0.06, 1130], [0, 0.06, 1130], hexRgb('#b89a68'));
+  for (let i = 0; i < 24; i++) {
+    const dx = 40 + i * 62;
+    pushQuad(ground, [dx, 0.08, 1113], [dx + 26, 0.08, 1113], [dx + 26, 0.08, 1117], [dx, 0.08, 1117], hexRgb(PAL.roadDash));
+  }
+  // A second, fainter dirt track in the lower band (z 1330-1352) so the
+  // bottom of the frame has a horizontal read, not just scattered dots.
+  pushQuad(ground, [0, 0.06, 1330], [W, 0.06, 1330], [W, 0.06, 1352], [0, 0.06, 1352], hexRgb('#a8896a'));
+  for (let i = 0; i < 20; i++) {
+    const dx = 60 + i * 74;
+    pushQuad(ground, [dx, 0.08, 1339], [dx + 24, 0.08, 1339], [dx + 24, 0.08, 1343], [dx, 0.08, 1343], hexRgb('#c9b489'));
+  }
+  // Grass patches + flower dots scattered across the foreground band.
+  // 120 patches: 72 in the upper band (z 1098-1340) as before, plus 48 in
+  // the lower band (z 1340-1520) where the frame bottom was sparsest.
+  const patchCols = [hexRgb(PAL.grassDark), hexRgb(PAL.grassLight), hexRgb('#6f9e4a')];
+  const flowerCols = ['#e84393', '#f1c40f', '#ffffff', '#e67e22', '#9b59b6'].map(hexRgb);
+  for (let i = 0; i < 120; i++) {
+    const lower = i >= 72;
+    const px = 30 + fgHash(i * 3 + 1) * (W - 60);
+    const pz = lower ? 1340 + fgHash(i * 3 + 2) * 180 : 1098 + fgHash(i * 3 + 2) * 240;
+    const s = 12 + fgHash(i * 3 + 3) * 20;
+    const c = patchCols[i % 3];
+    pushQuad(ground, [px - s, 0.07, pz - s * 0.6], [px + s, 0.07, pz - s * 0.6], [px + s, 0.07, pz + s * 0.6], [px - s, 0.07, pz + s * 0.6], c);
+    if (i % 2 === 0) {
+      const fc = flowerCols[(i * 7) % 5];
+      pushQuad(ground, [px - 3, 0.09, pz - 3], [px + 3, 0.09, pz - 3], [px + 3, 0.09, pz + 3], [px - 3, 0.09, pz + 3], fc);
+    }
+  }
+  // Low bushes + stones at the far left/right edges (never centre-frame),
+  // plus a few more in the lower band so the bottom corners are not bare.
+  for (let i = 0; i < 8; i++) {
+    const left = i % 2 === 0;
+    const bx = left ? 60 + fgHash(i * 5 + 11) * 160 : W - 60 - fgHash(i * 5 + 11) * 160;
+    const bz = 1120 + fgHash(i * 5 + 13) * 180;
+    pushBlob(objects, bx, 8, bz, 9, hexRgb(i % 2 ? PAL.leafDark : PAL.leaf));
+    shadows.push({ x: bx, z: bz, w: 22, d: 16 });
+  }
+  for (let i = 0; i < 6; i++) {
+    const sx = 120 + fgHash(i * 7 + 21) * (W - 240);
+    const sz = 1140 + fgHash(i * 7 + 23) * 160;
+    pushBox(objects, sx, 3, sz, 12, 6, 9, hexRgb('#8a8f96'));
+  }
+  // Lower-band dressing: bushes and stones scattered across z 1360-1500,
+  // kept to the sides and bottom so the centre stays clear for the player.
+  for (let i = 0; i < 10; i++) {
+    const bx = 80 + fgHash(i * 11 + 31) * (W - 160);
+    const bz = 1360 + fgHash(i * 11 + 33) * 140;
+    if (i % 2 === 0) {
+      pushBlob(objects, bx, 8, bz, 9, hexRgb(i % 4 === 0 ? PAL.leafDark : PAL.leaf));
+      shadows.push({ x: bx, z: bz, w: 22, d: 16 });
+    } else {
+      pushBox(objects, bx, 3, bz, 12, 6, 9, hexRgb('#8a8f96'));
+    }
+  }
   finalizeTris(ground);
   finalizeTris(objects);
   return { ground, objects, shadows, signs, glow };
@@ -496,8 +574,11 @@ export { buildStatic, mixHex, STALLS };
 
 // ---------- static-triangle precomputation (performance) ----------
 // Append the flat-shading normal (nx,ny,nz) and sun shade (0..1) to each
-// tri so the per-frame emit() does not recompute cross products. A tri
-// becomes 16 numbers: [x0,y0,z0,x1,y1,z1,x2,y2,z2,r,g,b,nx,ny,nz,shade].
+// tri so the per-frame emit() does not recompute cross products, plus the
+// XZ bounding box for the per-frame inView() cull. A tri becomes 24 numbers:
+// [x0,y0,z0,x1,y1,z1,x2,y2,z2,r,g,b,solid,nx,ny,nz,shade,gx,gy,gz,minX,maxX,minZ,maxZ]
+// where (nx,ny,nz) is the shading normal (ground-like faces flipped to point
+// up) and (gx,gy,gz) is the raw geometric normal used for backface culling.
 // Flat ground-like faces are flipped to point up (see render.js).
 function finalizeTris(tris) {
   for (const t of tris) {
@@ -506,9 +587,14 @@ function finalizeTris(tris) {
     let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
     const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz /= nl;
+    const gx = nx, gy = ny, gz = nz;
     if (ny < -0.9) ny = -ny;
     const shade = 0.5 + 0.5 * Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
-    t.push(nx, ny, nz, shade);
+    t.push(nx, ny, nz, shade, gx, gy, gz);
+    // Precompute the XZ bounding box so the per-frame inView() cull is a
+    // cheap 4-number compare instead of a 3-vertex min/max loop over every
+    // static triangle. Indices 20-23: [minX, maxX, minZ, maxZ].
+    t.push(Math.min(t[0], t[3], t[6]), Math.max(t[0], t[3], t[6]), Math.min(t[2], t[5], t[8]), Math.max(t[2], t[5], t[8]));
   }
   return tris;
 }
