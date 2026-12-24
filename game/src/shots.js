@@ -1,0 +1,126 @@
+// Staged screenshot scenes behind ?shot=title|market|rush|festival. Each one
+// sets the real game state (day, clock, stock, quests, rush customers) and
+// places Sari where a real player would be, so the frame is what a genuine
+// game looks like at that moment — the same seed always gives the same frame.
+import { TILE, DISTRICTS } from './config.js';
+import { startRush } from './cooking.js';
+import { startFishing } from './fishing.js';
+import { recipeById } from './world.js';
+
+export const SCREEN_TITLE = 'title';
+export const SCREEN_PLAY = 'play';
+export const SCREEN_OVER = 'over';
+
+/**
+ * Stage the named scene on the live game object G (see main.js) and return
+ * the screen to draw. Unknown names stage the title.
+ */
+export function stageShot(name, G) {
+  const { world, cooking } = G;
+  const st = world.state;
+  if (name === 'market') {
+    st.day = 1;
+    st.clock = 32; // 08:00, morning market
+    st.coins = 1250;
+    st.rep = 8;
+    st.inventory = { beras: 3, telur: 4, sayur: 5, sambal: 2, gula: 2, ayam: 1, kopi: 2, teh: 2 };
+    st.questsActive = ['q2', 'q3'];
+    st.dishes = { 'nasi-goreng': 2 };
+    world.player.x = 36.5 * TILE;
+    world.player.y = 18.5 * TILE;
+    world.player.dir = -1;
+    G.nearNeighbour = 'wulan';
+    G.panel = 'shop';
+    G.rush = null;
+    G.customers = [];
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'fish') {
+    st.day = 1;
+    st.clock = 48; // 09:00, morning light on the river
+    st.coins = 900;
+    st.rep = 6;
+    st.inventory = { beras: 2, telur: 2, sayur: 2, sambal: 1, lele: 1, gula: 1 };
+    st.questsActive = ['q5', 'q2'];
+    st.dishes = { 'nasi-goreng': 1 };
+    world.player.x = 23.5 * TILE;
+    world.player.y = 29.5 * TILE;
+    world.player.dir = -1;
+    G.rush = null;
+    G.customers = [];
+    G.panel = null;
+    // A live fishing round, staged mid-swing so the bar reads at a glance.
+    startFishing(G.fishing, 'lele', false);
+    G.fishing.pos = 0.42;
+    G.fishing.zoneAt = 0.55;
+    G.nearNeighbour = 'karso';
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'rush') {
+    st.day = 2;
+    st.clock = 96; // 12:00, lunch rush
+    st.coins = 3420;
+    st.rep = 24;
+    st.inventory = { beras: 4, telur: 3, sayur: 3, sambal: 2, ayam: 2, mie: 2, gula: 2, kopi: 1 };
+    st.dishes = { 'nasi-goreng': 3, 'ayam-goreng': 2, 'mie-goreng': 2, 'es-teh': 2 };
+    st.questsActive = ['q7', 'q8'];
+    st.upgrades = ['stove'];
+    G.rush = startRush(7, st, 0);
+    G.rush.left = 41;
+    world.player.x = 10.5 * TILE;
+    world.player.y = 16.5 * TILE;
+    cooking.jobs = [
+      { recipeId: 'soto-ayam', left: 4 },
+      { recipeId: 'nasi-goreng', left: 2 },
+    ];
+    G.customers = G.rush.customers.slice(0, 5).map((c, i) => ({
+      x: (8.5 + (i % 3) * 2.5) * TILE,
+      y: (14.5 + Math.floor(i / 3) * 2) * TILE,
+      shirt: ['#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085'][i],
+      short: recipeById(c.recipeId).name.split(' ')[0].slice(0, 4),
+      patience: c.patience,
+    }));
+    G.panel = 'cook';
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'festival') {
+    st.day = 3;
+    st.clock = 200; // 18:30, festival night
+    st.coins = 8750;
+    st.rep = 62;
+    st.inventory = { beras: 2, telur: 2, lele: 2, sambal: 2 };
+    st.dishes = { 'ikan-bakar': 2, 'gado-gado': 3 };
+    st.questsDone = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'];
+    st.questsActive = ['q12'];
+    st.upgrades = ['motor', 'stove', 'pot', 'chairs', 'rod'];
+    st.onBike = true;
+    st.hasBike = true;
+    st.festivalDone = true;
+    world.player.x = 36.5 * TILE;
+    world.player.y = 8.5 * TILE;
+    world.player.dir = 1;
+    G.rush = null;
+    G.customers = [];
+    G.panel = null;
+    G.festivalCrowd = true;
+    return { screen: SCREEN_PLAY };
+  }
+  // title: dawn over the warteg, Sari on her bike by the road.
+  st.day = 1;
+  st.clock = 8; // 06:30
+  st.coins = 500;
+  st.rep = 0;
+  st.inventory = { beras: 2, telur: 2, sayur: 1, sambal: 1, gula: 1 };
+  st.questsActive = ['q1', 'q2'];
+  st.hasBike = true;
+  st.onBike = true; // the motorbike shows in the cover shot
+  world.player.x = 5.5 * TILE;
+  world.player.y = 16.5 * TILE; // left of the title panel, by the warteg
+  world.player.dir = 1;
+  G.rush = null;
+  G.customers = [];
+  G.panel = null;
+  return { screen: SCREEN_TITLE };
+}
+
+export { DISTRICTS };

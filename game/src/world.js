@@ -1,0 +1,200 @@
+// The kampung itself: a deterministic tile map (roads, river, buildings, trees),
+// the player, the neighbours, and the run state (day, clock, coins, reputation,
+// inventory, quests, upgrades). No DOM here — render.js draws this state.
+import {
+  TILE, MAP_W, MAP_H, DAY_SECONDS, DAY_START_HOUR, DAY_END_HOUR,
+  DISTRICTS, RIVER, NEIGHBOURS, RECIPES, SAVE_KEY,
+} from './config.js';
+import { createRandom, intBetween } from './random.js';
+
+// Tile kinds.
+export const T_GRASS = 0;
+export const T_ROAD = 1;
+export const T_WATER = 2;
+export const T_BRIDGE = 3;
+export const T_FLOOR = 4; // inside a building / stall ground
+export const T_WALL = 5;
+
+export function districtAt(tx, ty) {
+  for (const d of DISTRICTS) {
+    if (tx >= d.x && tx < d.x + d.w && ty >= d.y && ty < d.y + d.h) return d;
+  }
+  return null;
+}
+
+/** Build the tile map for a seed. Roads link the districts; the river runs south. */
+export function buildMap(seed) {
+  const rnd = createRandom(seed);
+  const tiles = new Uint8Array(MAP_W * MAP_H);
+  const trees = [];
+  const houses = [];
+  for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      let t = T_GRASS;
+      if (y >= RIVER.y0 && y <= RIVER.y1) t = T_WATER;
+      const d = districtAt(x, y);
+      if (d) t = T_FLOOR;
+      tiles[y * MAP_W + x] = t;
+    }
+  }
+  // Bridge across the river.
+  for (let x = RIVER.bridgeX0; x <= RIVER.bridgeX1; x++) {
+    for (let y = RIVER.y0; y <= RIVER.y1; y++) tiles[y * MAP_W + x] = T_BRIDGE;
+  }
+  // Roads: a main east-west road (y=24) and north-south roads (x=15, x=31),
+  // plus short spurs into each district centre. A road never paves over the
+  // river or the bridge — the bridge stays the only crossing.
+  const road = (x, y) => {
+    const t = tiles[y * MAP_W + x];
+    if (t !== T_WATER && t !== T_BRIDGE) tiles[y * MAP_W + x] = T_ROAD;
+  };
+  for (let x = 2; x < MAP_W - 2; x++) road(x, 24);
+  for (let y = 2; y < MAP_H - 2; y++) { road(15, y); road(31, y); }
+  for (const d of DISTRICTS) {
+    const cx = d.x + Math.floor(d.w / 2);
+    const cy = d.y + Math.floor(d.h / 2);
+    for (let x = Math.min(cx, 15); x <= Math.max(cx, 15); x++) road(x, cy);
+    for (let y = Math.min(cy, 24); y <= Math.max(cy, 24); y++) road(cx, y);
+  }
+  // Houses (solid) scattered on grass, never on roads/river/districts.
+  for (let i = 0; i < 26; i++) {
+    const x = intBetween(rnd, 2, MAP_W - 4);
+    const y = intBetween(rnd, 2, MAP_H - 4);
+    if (tiles[y * MAP_W + x] !== T_GRASS) continue;
+    if (districtAt(x, y) || districtAt(x + 1, y) || districtAt(x, y + 1)) continue;
+    houses.push({ x, y, w: 2, h: 2, color: ['#c96f4a', '#7d9b6a', '#b5533c', '#8a6d4b'][i % 4] });
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) tiles[(y + dy) * MAP_W + x + dx] = T_WALL;
+  }
+  // Trees on grass.
+  for (let i = 0; i < 90; i++) {
+    const x = intBetween(rnd, 1, MAP_W - 2);
+    const y = intBetween(rnd, 1, MAP_H - 2);
+    if (tiles[y * MAP_W + x] !== T_GRASS) continue;
+    trees.push({ x, y, big: rnd() < 0.25 });
+  }
+  return { tiles, trees, houses };
+}
+
+export function tileAt(map, tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return T_WALL;
+  return map.tiles[ty * MAP_W + tx];
+}
+
+export function isSolid(map, tx, ty) {
+  const t = tileAt(map, tx, ty);
+  return t === T_WALL || t === T_WATER;
+}
+
+/** Fresh run state. */
+export function newState() {
+  return {
+    day: 1,
+    clock: 0, // seconds into the day (0..DAY_SECONDS)
+    coins: 500,
+    rep: 0,
+    inventory: { beras: 2, telur: 2, sayur: 1, sambal: 1, gula: 1 },
+    dishes: {}, // cooked dishes ready to serve, by recipe id
+    questsDone: [],
+    questsActive: ['q1', 'q2'],
+    upgrades: [],
+    onBike: false,
+    hasBike: false,
+    festivalDone: false,
+    ending: null,
+    rushServed: 0,
+    rushEarned: 0,
+    fishCaught: 0,
+    totalServed: 0,
+    bestRep: 0,
+  };
+}
+
+/** Hour of day from the clock: 06:00 at clock 0, 21:00 at clock DAY_SECONDS. */
+export function hourOf(clock) {
+  return DAY_START_HOUR + (clock / DAY_SECONDS) * (DAY_END_HOUR - DAY_START_HOUR);
+}
+
+export function clockText(clock) {
+  const h = hourOf(clock);
+  const hh = Math.floor(h);
+  const mm = Math.floor((h - hh) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+/** 0 = dawn, 1 = noon, 2 = dusk — for the light tint. */
+export function daylight(clock) {
+  const h = hourOf(clock);
+  if (h < 8) return 0.25 + ((h - 6) / 2) * 0.5;
+  if (h < 17) return 1;
+  if (h < 19.5) return 1 - ((h - 17) / 2.5) * 0.55;
+  return 0.45;
+}
+
+export function recipeById(id) {
+  return RECIPES.find((r) => r.id === id);
+}
+
+export function unlockedRecipes(state) {
+  return RECIPES.filter((r) => state.rep >= r.unlockRep);
+}
+
+export function canCook(state, recipe) {
+  for (const [ing, n] of Object.entries(recipe.needs)) {
+    if ((state.inventory[ing] ?? 0) < n) return false;
+  }
+  return true;
+}
+
+export function cookDish(state, recipe) {
+  if (!canCook(state, recipe)) return false;
+  for (const [ing, n] of Object.entries(recipe.needs)) state.inventory[ing] -= n;
+  state.dishes[recipe.id] = (state.dishes[recipe.id] ?? 0) + 1;
+  return true;
+}
+
+/** Save / load through localStorage; returns null when nothing is saved. */
+export function saveGame(state, player) {
+  try {
+    const data = { state, player: { x: player.x, y: player.y } };
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadGame() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function clearSave() {
+  try { window.localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+}
+
+/** Neighbours with their live positions (they wander a little around home). */
+export function neighbourPositions(seed, clock) {
+  const rnd = createRandom(seed * 7 + Math.floor(clock / 30));
+  return NEIGHBOURS.map((n) => {
+    const dx = intBetween(rnd, -1, 1);
+    const dy = intBetween(rnd, -1, 1);
+    return { ...n, tx: n.x + dx, ty: n.y + dy };
+  });
+}
+
+/** Create the world object the loop owns. */
+export function createWorld(seed) {
+  const map = buildMap(seed);
+  return {
+    seed,
+    map,
+    state: newState(),
+    player: { x: (10.5) * TILE, y: (16.5) * TILE, dir: 1, moving: false },
+    camera: { x: 0, y: 0 },
+  };
+}
