@@ -111,7 +111,7 @@ function updateHUD() {
   hud.clock.textContent = clockText(st.clock);
   // Depth counts, computed from the real data so the HUD always tells the
   // truth: how many recipes, quests and endings this world holds.
-  hud.stats.textContent = `${RECIPES.length} Resep • ${QUESTS.length} Misi • ${Object.keys(ENDINGS).length} Akhir`;
+  hud.stats.textContent = `${RECIPES.length} Resep/Recipes • ${QUESTS.length} Misi/Quests • ${Object.keys(ENDINGS).length} Akhir/Endings`;
   const active = st.questsActive.slice(0, 2).map((id) => {
     const q = questById(id);
     return q ? `${q.title} ${questProgressText(q, G.progress, st)}` : '';
