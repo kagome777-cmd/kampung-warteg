@@ -1,0 +1,21 @@
+# Masjid (mosque) — hall at the north + OPEN courtyard at the south.
+# No porch roof: Pak RT stands in the open courtyard and must stay visible
+# to a south camera. Dome on the hall, minaret at the west.
+# Base at z=0, front (south) = -Y. Sign local centre: (0, -16, 105).
+hall = box(340, 80, 90) | mat("mosquewhite", color=(0.96, 0.94, 0.88)) | move(0, -55, 45)
+hallRoof = loft([(90, [(-176, -101), (176, -101), (176, -9), (-176, -9)]), (120, [(-176, -56), (176, -56), (176, -54), (-176, -54)])]) | mat("dome", color=(0.18, 0.55, 0.34))
+# Green dome: an icosphere sunk into the hall roof so only the top shows.
+dome = icosphere(62, 1) | mat("dome", color=(0.18, 0.55, 0.34)) | move(0, -55, 88)
+finial = cyl(3, 22, 8, axis=z) | mat("gold", color=(0.83, 0.69, 0.22)) | move(0, -55, 158)
+finialBall = sphere(6, segs=10, rings=8) | mat("gold", color=(0.83, 0.69, 0.22)) | move(0, -55, 170)
+# Minaret (west side): tall cylinder + balcony + cone cap.
+minaret = cyl(11, 150, 10, axis=z) | mat("mosquewhite", color=(0.96, 0.94, 0.88)) | move(-150, -55, 75)
+balcony = cyl(16, 6, 10, axis=z) | mat("dome", color=(0.18, 0.55, 0.34)) | move(-150, -55, 118)
+minTop = cone(12, 0, 26, 10) | mat("dome", color=(0.18, 0.55, 0.34)) | move(-150, -55, 163)
+# Door + windows on the hall's south face (facing the open courtyard).
+door = box(40, 4, 58) | mat("dark", color=(0.13, 0.13, 0.16)) | move(0, -14, 29)
+win1 = box(34, 4, 44) | mat("gold", color=(0.83, 0.69, 0.22)) | move(-110, -14, 55)
+win2 = box(34, 4, 44) | mat("gold", color=(0.83, 0.69, 0.22)) | move(110, -14, 55)
+# Sign board on the hall's south face, high above the courtyard.
+sign = box(130, 6, 40) | mat("sign", color=(1.0, 0.97, 0.91)) | move(0, -16, 105)
+mosque = hall | add(hallRoof) | add(dome) | add(finial) | add(finialBall) | add(minaret) | add(balcony) | add(minTop) | add(door) | add(win1) | add(win2) | add(sign)

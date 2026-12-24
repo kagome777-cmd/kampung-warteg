@@ -1,0 +1,16 @@
+# Lapak BUMBU (spice stall) — counter, striped awning, spice mounds.
+# Base at z=0, front (south) = -Y.
+counter = box(80, 50, 30) | mat("wood", color=(0.42, 0.29, 0.18)) | move(0, 0, 15)
+counterTop = box(84, 54, 4) | mat("woodlight", color=(0.54, 0.43, 0.29)) | move(0, 0, 32)
+aw1 = box(22, 60, 3) | mat("red", color=(0.85, 0.25, 0.20)) | rot(12, 0, 0) | move(-31, 0, 62)
+aw2 = box(22, 60, 3) | mat("white", color=(0.95, 0.95, 0.95)) | rot(12, 0, 0) | move(-10, 0, 62)
+aw3 = box(22, 60, 3) | mat("red", color=(0.85, 0.25, 0.20)) | rot(12, 0, 0) | move(11, 0, 62)
+aw4 = box(22, 60, 3) | mat("white", color=(0.95, 0.95, 0.95)) | rot(12, 0, 0) | move(32, 0, 62)
+pole1 = cyl(2.5, 34, 8, axis=z) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-36, -24, 48)
+pole2 = cyl(2.5, 34, 8, axis=z) | mat("wood", color=(0.42, 0.29, 0.18)) | move(36, -24, 48)
+# Spice mounds: small cones in chilli red, turmeric yellow, brown, green.
+s1 = cone(9, 1, 12, 10) | mat("chilli", color=(0.85, 0.25, 0.20)) | move(-26, -6, 40)
+s2 = cone(9, 1, 12, 10) | mat("turmeric", color=(0.95, 0.77, 0.06)) | move(-6, 4, 40)
+s3 = cone(9, 1, 12, 10) | mat("brown", color=(0.55, 0.38, 0.20)) | move(14, -6, 40)
+s4 = cone(9, 1, 12, 10) | mat("green", color=(0.18, 0.68, 0.31)) | move(30, 4, 40)
+stall_bumbu = counter | add(counterTop) | add(aw1) | add(aw2) | add(aw3) | add(aw4) | add(pole1) | add(pole2) | add(s1) | add(s2) | add(s3) | add(s4)

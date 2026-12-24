@@ -1,0 +1,7 @@
+# Bangku (bench) — seat, backrest, legs.
+# Base at z=0.
+seat = box(52, 16, 5) | mat("woodlight", color=(0.54, 0.43, 0.29)) | move(0, 0, 16)
+back = box(52, 5, 16) | mat("woodlight", color=(0.54, 0.43, 0.29)) | move(0, 8, 22)
+leg1 = box(5, 14, 14) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-20, 0, 7)
+leg2 = box(5, 14, 14) | mat("wood", color=(0.42, 0.29, 0.18)) | move(20, 0, 7)
+bench = seat | add(back) | add(leg1) | add(leg2)

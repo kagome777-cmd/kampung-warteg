@@ -1,0 +1,6 @@
+# Pohon besar (big tree) — single round canopy + box trunk.
+# Kept cheap (32 tris) so 150 trees stay light in software rendering.
+# Base at z=0.
+trunk = box(10, 10, 26) | mat("trunk", color=(0.42, 0.29, 0.18)) | move(0, 0, 13)
+blob1 = icosphere(30, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | move(0, 0, 46)
+tree_big = trunk | add(blob1)

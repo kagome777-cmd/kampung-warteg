@@ -1,0 +1,19 @@
+# Lapak SAYUR (vegetable stall) — counter, striped awning, green vegetables.
+# Base at z=0, front (south) = -Y. Sign is the awning; renderer labels it.
+counter = box(80, 50, 30) | mat("wood", color=(0.42, 0.29, 0.18)) | move(0, 0, 15)
+counterTop = box(84, 54, 4) | mat("woodlight", color=(0.54, 0.43, 0.29)) | move(0, 0, 32)
+# Awning: 4 stripes (green/white) on a slight slope, held by 2 poles.
+aw1 = box(22, 60, 3) | mat("green", color=(0.18, 0.68, 0.31)) | rot(12, 0, 0) | move(-31, 0, 62)
+aw2 = box(22, 60, 3) | mat("white", color=(0.95, 0.95, 0.95)) | rot(12, 0, 0) | move(-10, 0, 62)
+aw3 = box(22, 60, 3) | mat("green", color=(0.18, 0.68, 0.31)) | rot(12, 0, 0) | move(11, 0, 62)
+aw4 = box(22, 60, 3) | mat("white", color=(0.95, 0.95, 0.95)) | rot(12, 0, 0) | move(32, 0, 62)
+pole1 = cyl(2.5, 34, 8, axis=z) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-36, -24, 48)
+pole2 = cyl(2.5, 34, 8, axis=z) | mat("wood", color=(0.42, 0.29, 0.18)) | move(36, -24, 48)
+# Visible merchandise: leafy greens (small green blobs) + cabbages.
+veg1 = icosphere(7, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | move(-26, -8, 38)
+veg2 = icosphere(7, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | move(-8, 4, 38)
+veg3 = icosphere(7, 0) | mat("leafdark", color=(0.25, 0.48, 0.20)) | move(10, -8, 38)
+veg4 = icosphere(8, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | move(28, 2, 39)
+carrot1 = cone(4, 1, 12, 8) | mat("orange", color=(0.95, 0.55, 0.07)) | rot(90, 0, 0) | move(-18, 12, 36)
+carrot2 = cone(4, 1, 12, 8) | mat("orange", color=(0.95, 0.55, 0.07)) | rot(90, 0, 0) | move(2, 12, 36)
+stall_sayur = counter | add(counterTop) | add(aw1) | add(aw2) | add(aw3) | add(aw4) | add(pole1) | add(pole2) | add(veg1) | add(veg2) | add(veg3) | add(veg4) | add(carrot1) | add(carrot2)

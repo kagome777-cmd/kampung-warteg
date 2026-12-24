@@ -1,0 +1,8 @@
+# Rumah A — cream walls, red gable roof, door + window.
+# Base at z=0, front (south) = -Y.
+walls = box(95, 75, 55) | mat("cream", color=(0.96, 0.90, 0.78)) | move(0, 0, 27.5)
+roof = cone(60, 0, 28, 4) | mat("roofred", color=(0.69, 0.23, 0.18)) | rot(0, 0, 45) | scale(1.12, 0.88, 1) | move(0, 0, 69)
+door = box(22, 4, 40) | mat("wooddark", color=(0.35, 0.24, 0.15)) | move(0, -38, 20)
+win1 = box(24, 4, 22) | mat("dark", color=(0.13, 0.13, 0.16)) | move(-28, -38, 34)
+win2 = box(24, 4, 22) | mat("dark", color=(0.13, 0.13, 0.16)) | move(28, -38, 34)
+house_a = walls | add(roof) | add(door) | add(win1) | add(win2)

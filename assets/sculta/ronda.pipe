@@ -1,0 +1,12 @@
+# Pos Ronda (night post) — OPEN post, no roof. A south camera must see the
+# player and Pak RT standing in it at night. Low back wall + bench + a
+# lantern on a post. Sign on the back wall.
+# Base at z=0, front (south) = -Y. Sign local centre: (0, 63, 45).
+backwall = box(180, 8, 60) | mat("cream", color=(0.96, 0.90, 0.78)) | move(0, 68, 30)
+bench = box(70, 22, 10) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-50, 50, 5)
+# Lantern post (glows at night) at the front.
+lpost = box(5, 5, 62) | mat("wood", color=(0.42, 0.29, 0.18)) | move(0, -60, 31)
+lantern = box(12, 12, 16) | mat("lamp", color=(1.0, 0.84, 0.42)) | move(0, -60, 66)
+# Sign board on the back wall's south face.
+sign = box(110, 6, 36) | mat("sign", color=(1.0, 0.97, 0.91)) | move(0, 63, 45)
+ronda = backwall | add(bench) | add(lpost) | add(lantern) | add(sign)

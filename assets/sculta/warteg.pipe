@@ -1,0 +1,32 @@
+# Warteg (warung tegal) — OPEN-AIR. No big roof over the dining area:
+# a south camera must see the customers, so the roof is only a small awning
+# over the counter and a small kitchen block at the far north. The WARTEG
+# sign hangs on a tall gantry at the front (above customers' heads).
+# Base at z=0, front (south, toward camera) = -Y.
+# Sign board local centre: (0, -110, 100).
+# Kitchen block (north, solid) with a small gable roof.
+kitchen = box(200, 40, 70) | mat("cream", color=(0.96, 0.90, 0.78)) | move(0, 100, 35)
+kitRoof = loft([(70, [(-106, 76), (106, 76), (106, 124), (-106, 124)]), (95, [(-106, 98), (106, 98), (106, 102), (-106, 102)])]) | mat("roofred", color=(0.69, 0.23, 0.18))
+# Front serving counter (south) with food on top.
+counter = box(210, 30, 38) | mat("wood", color=(0.42, 0.29, 0.18)) | move(0, -72, 19)
+counterTop = box(216, 36, 4) | mat("woodlight", color=(0.54, 0.43, 0.29)) | move(0, -72, 40)
+dish1 = box(28, 20, 8) | mat("green", color=(0.18, 0.68, 0.31)) | move(-80, -72, 46)
+dish2 = box(28, 20, 8) | mat("orange", color=(0.95, 0.55, 0.07)) | move(-40, -72, 46)
+dish3 = box(28, 20, 8) | mat("red", color=(0.85, 0.25, 0.20)) | move(0, -72, 46)
+dish4 = box(28, 20, 8) | mat("yellow", color=(0.95, 0.77, 0.06)) | move(40, -72, 46)
+dish5 = box(28, 20, 8) | mat("brown", color=(0.55, 0.38, 0.20)) | move(80, -72, 46)
+bowl1 = cyl(9, 7, 12, axis=z) | mat("white", color=(0.95, 0.95, 0.95)) | move(-60, -72, 45.5)
+bowl2 = cyl(9, 7, 12, axis=z) | mat("white", color=(0.95, 0.95, 0.95)) | move(60, -72, 45.5)
+# Small awning over the counter only (sloped, on two posts).
+awn = box(220, 40, 4) | mat("roofred", color=(0.69, 0.23, 0.18)) | rot(12, 0, 0) | move(0, -78, 62)
+ap1 = cyl(3, 24, 8, axis=z) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-100, -88, 50)
+ap2 = cyl(3, 24, 8, axis=z) | mat("wood", color=(0.42, 0.29, 0.18)) | move(100, -88, 50)
+# Dining tables in the open (no roof over them).
+table1 = box(56, 40, 26) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-70, 20, 13)
+table2 = box(56, 40, 26) | mat("wood", color=(0.42, 0.29, 0.18)) | move(70, 20, 13)
+table3 = box(56, 40, 26) | mat("wood", color=(0.42, 0.29, 0.18)) | move(0, -20, 13)
+# Sign gantry: two tall posts + the board, high above the customers.
+post1 = box(10, 10, 140) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-120, -110, 70)
+post2 = box(10, 10, 140) | mat("wood", color=(0.42, 0.29, 0.18)) | move(120, -110, 70)
+sign = box(200, 6, 40) | mat("sign", color=(1.0, 0.97, 0.91)) | move(0, -110, 120)
+warteg = kitchen | add(kitRoof) | add(counter) | add(counterTop) | add(dish1) | add(dish2) | add(dish3) | add(dish4) | add(dish5) | add(bowl1) | add(bowl2) | add(awn) | add(ap1) | add(ap2) | add(table1) | add(table2) | add(table3) | add(post1) | add(post2) | add(sign)

@@ -1,0 +1,515 @@
+// 3D low-poly renderer for Kampung Warteg — software 3D on the 2D canvas.
+// Same interface as the old 2D renderer: createRenderer(canvas) returns
+// { draw, resize, cameraFor }. Game logic is untouched; only the painting
+// changes. All art is procedural (boxes/prisms/cylinders) plus Sculta GLB
+// meshes (game/src/assets3d.js) — no image files, no WebGL, no network.
+//
+// Style lock (see STYLE-LOCK-3D.md): A Short Hike / Townscaper feel — cozy,
+// bright, charming. Perspective follow camera, south of the player looking
+// north (building fronts + signs face south). Warm sun + cool fill, flat
+// shading, one shared palette, silhouette-first low-poly.
+import {
+  TILE, MAP_W, MAP_H, DISTRICTS, RIVER,
+} from './config.js';
+import {
+  T_GRASS, T_ROAD, T_WATER, T_BRIDGE, T_FLOOR, T_WALL, tileAt, districtAt,
+} from './world.js';
+import { clockText, daylight, hourOf } from './world.js';
+import { ASSETS } from './assets3d.js';
+
+// ---------- palette (shared, from the 2D game) ----------
+const PAL = {
+  grass: '#8fae5e', grassLight: '#a5c478', grassDark: '#7a9c4e',
+  road: '#c2a06b', roadDash: '#e8dcc0',
+  water: '#4f8fb5', waterLight: '#7fb5d4',
+  bridge: '#a97e50', bridgeDark: '#8a6a42',
+  floor: '#cbb28a', wall: '#8a6d4b',
+  cream: '#f5e6c8', creamDark: '#e8d9b8',
+  roofRed: '#b03a2e', roofBlue: '#2c3e70', roofGrey: '#5d6d7e', roofBrown: '#7d5a3c',
+  dome: '#2e8b57', gold: '#d4af37', mosqueWhite: '#f5efe0',
+  wood: '#6b4a2f', woodDark: '#5a3d26', woodLight: '#8a6d4b',
+  leaf: '#4e8a3e', leafDark: '#3f7a34', leafLight: '#6fbf4a',
+  trunk: '#6b4a2f',
+  skin: '#f2c89b', skinDark: '#e0b183',
+  sariPink: '#e84393',
+  signBoard: '#fff8e7', signBorder: '#6b4a2f', signText: '#333333',
+  lampGlow: '#ffd76a',
+};
+
+// ---------- tiny 3D math ----------
+function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vcross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+function vnorm(a) {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+function hexRgb(hex) {
+  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+}
+function shadeColor(rgb, f) {
+  return `rgb(${Math.min(255, Math.round(rgb[0] * f))},${Math.min(255, Math.round(rgb[1] * f))},${Math.min(255, Math.round(rgb[2] * f))})`;
+}
+
+// Sun: warm, from the south-east and high (so south + top faces read bright).
+const SUN = vnorm([0.45, 0.85, 0.55]);
+
+// ---------- mesh helpers ----------
+// A tri is [x0,y0,z0, x1,y1,z1, x2,y2,z2, r,g,b] (Y-up, +Z = south, sRGB).
+// pushTri computes nothing; shading happens at draw time from the normal.
+function pushTri(tris, a, b, c, rgb) {
+  tris.push([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], rgb[0], rgb[1], rgb[2]]);
+}
+function pushQuad(tris, a, b, c, d, rgb) {
+  pushTri(tris, a, b, c, rgb);
+  pushTri(tris, a, c, d, rgb);
+}
+// Axis-aligned box centred at (cx,cy,cz), size w (x), h (y), d (z).
+// rotX: optional rotation (radians) around the X axis through pivot [px,py,pz].
+function pushBox(tris, cx, cy, cz, w, h, d, rgb, rotX = 0, pivot = null) {
+  const x0 = cx - w / 2, x1 = cx + w / 2;
+  const y0 = cy - h / 2, y1 = cy + h / 2;
+  const z0 = cz - d / 2, z1 = cz + d / 2;
+  let v = [
+    [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1],
+    [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1],
+  ];
+  if (rotX) {
+    const [px, py, pz] = pivot || [cx, cy, cz];
+    const c = Math.cos(rotX), s = Math.sin(rotX);
+    v = v.map(([x, y, z]) => {
+      const dy = y - py, dz = z - pz;
+      return [x, py + dy * c - dz * s, pz + dy * s + dz * c];
+    });
+  }
+  const [a, b, c, d2, e, f, g, h2] = v;
+  pushQuad(tris, a, b, c, d2, rgb); // bottom
+  pushQuad(tris, e, h2, g, f, rgb); // top
+  pushQuad(tris, a, e, f, b, rgb); // north (-z)
+  pushQuad(tris, c, g, h2, d2, rgb); // south (+z)
+  pushQuad(tris, a, d2, h2, e, rgb); // west (-x)
+  pushQuad(tris, b, f, g, c, rgb); // east (+x)
+}
+// Triangular prism (pitched roof): base rect w x d at y0, ridge along x at y1.
+// The ridge runs east-west; the two slopes face north/south.
+function pushPrismRoof(tris, cx, y0, cz, w, h, d, rgb) {
+  const x0 = cx - w / 2, x1 = cx + w / 2;
+  const z0 = cz - d / 2, z1 = cz + d / 2;
+  const y1 = y0 + h;
+  const rW = [x0, y1, cz], rE = [x1, y1, cz];
+  // Gable ends (triangles at x0 / x1).
+  pushTri(tris, [x0, y0, z0], [x0, y0, z1], rW, rgb);
+  pushTri(tris, [x1, y0, z1], [x1, y0, z0], rE, rgb);
+  // North slope (faces -Z) and south slope (faces +Z).
+  pushQuad(tris, [x0, y0, z0], [x1, y0, z0], rE, rW, rgb);
+  pushQuad(tris, [x1, y0, z1], [x0, y0, z1], rW, rE, rgb);
+}
+// Low-segment cylinder (n sides) centred at (cx,cy,cz), radius r, height h.
+function pushCyl(tris, cx, cy, cz, r, h, n, rgb) {
+  const y0 = cy - h / 2, y1 = cy + h / 2;
+  const top = [], bot = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    top.push([cx + Math.cos(a) * r, y1, cz + Math.sin(a) * r]);
+    bot.push([cx + Math.cos(a) * r, y0, cz + Math.sin(a) * r]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    pushQuad(tris, bot[i], bot[j], top[j], top[i], rgb);
+  }
+  // Top cap as a fan (flat).
+  for (let i = 1; i < n - 1; i++) pushTri(tris, top[0], top[i], top[i + 1], rgb);
+}
+// Cone (n sides) with apex at (cx, cy + h/2, cz), base radius r.
+function pushCone(tris, cx, cy, cz, r, h, n, rgb) {
+  const apex = [cx, cy + h / 2, cz];
+  const base = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    base.push([cx + Math.cos(a) * r, cy - h / 2, cz + Math.sin(a) * r]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    pushTri(tris, base[i], base[j], apex, rgb);
+  }
+}
+// Icosahedron-ish foliage blob: a low-poly sphere made of an octahedron
+// subdivided once is overkill; use a 6-sided "diamond" (two pyramids).
+function pushBlob(tris, cx, cy, cz, r, rgb) {
+  const top = [cx, cy + r, cz];
+  const bot = [cx, cy - r, cz];
+  const ring = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ring.push([cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r]);
+  }
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    pushTri(tris, ring[i], ring[j], top, rgb);
+    pushTri(tris, ring[j], ring[i], bot, rgb);
+  }
+}
+
+// ---------- Sculta asset instancing ----------
+// Place a Sculta mesh (tris in local coords, base at y=0, centred on origin)
+// at world (x, z), rotated by rotY (radians), scaled by s. Returns tris.
+function instanceAsset(tris, name, x, z, rotY = 0, s = 1) {
+  const mesh = ASSETS[name];
+  if (!mesh) return;
+  const c = Math.cos(rotY), sn = Math.sin(rotY);
+  for (const t of mesh.tris) {
+    const p = [];
+    for (let i = 0; i < 3; i++) {
+      let lx = t[i * 3] * s, ly = t[i * 3 + 1] * s, lz = t[i * 3 + 2] * s;
+      const wx = lx * c + lz * sn;
+      const wz = -lx * sn + lz * c;
+      p.push([wx + x, ly, wz + z]);
+    }
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+  }
+}
+
+// ---------- procedural human characters (Paddy: Sculta is weak for these) ----------
+// Local space: origin at ground centre, facing +Z (south, toward camera).
+// Height ~48 units. Returns tris in local coords; caller translates/rotates.
+function buildPerson(spec) {
+  const tris = [];
+  const shirt = hexRgb(spec.shirt || '#c0392b');
+  const skin = hexRgb(spec.skin || PAL.skin);
+  const hair = hexRgb(spec.hair || '#3a2a1a');
+  const pants = hexRgb(spec.pants || '#3a3a4a');
+  const phase = spec.phase || 0; // walk phase
+  const swing = spec.moving ? Math.sin(phase) * 0.5 : 0;
+  // Legs (pivot at hip y=18, swing forward/back).
+  pushBox(tris, -4.5, 9, 0, 7, 18, 7, pants, swing, [-4.5, 18, 0]);
+  pushBox(tris, 4.5, 9, 0, 7, 18, 7, pants, -swing, [4.5, 18, 0]);
+  // Torso.
+  pushBox(tris, 0, 27, 0, 20, 20, 12, shirt);
+  // Apron (Sari): thinner cream box on the front of the torso.
+  if (spec.apron) pushBox(tris, 0, 26, 6.5, 16, 16, 2, hexRgb('#fff8e7'));
+  // Arms (pivot at shoulder y=35, swing opposite to the legs).
+  pushBox(tris, -13, 25, 0, 5, 18, 5, shirt, -swing, [-13, 35, 0]);
+  pushBox(tris, 13, 25, 0, 5, 18, 5, shirt, swing, [13, 35, 0]);
+  // Hands.
+  pushBox(tris, -13, 15, 0, 5, 4, 5, skin);
+  pushBox(tris, 13, 15, 0, 5, 4, 5, skin);
+  // Head.
+  pushBox(tris, 0, 43, 0, 14, 14, 12, skin);
+  // Face: eyes + mouth as small dark boxes proud of the front face.
+  const dark = hexRgb('#222222');
+  pushBox(tris, -3.5, 45, 6.5, 2.5, 3, 1, dark);
+  pushBox(tris, 3.5, 45, 6.5, 2.5, 3, 1, dark);
+  pushBox(tris, 0, 39.5, 6.5, 4, 1.5, 1, dark);
+  // Hair / head coverings.
+  if (spec.kerudung) {
+    // Veil: cap on top + side drapes + back drape + shoulder drape, framing
+    // the face (never covering it).
+    const v = hexRgb(spec.kerudung);
+    pushBox(tris, 0, 51, 0, 16, 5, 14, v); // cap
+    pushBox(tris, -8, 43, 0, 2.5, 14, 13, v); // left drape
+    pushBox(tris, 8, 43, 0, 2.5, 14, 13, v); // right drape
+    pushBox(tris, 0, 43, -6.5, 16, 14, 2.5, v); // back drape
+    pushBox(tris, 0, 36, 1, 22, 4, 14, v); // shoulder drape
+  } else if (spec.peci) {
+    // Black peci cap.
+    pushBox(tris, 0, 51.5, 0, 10, 4, 10, hexRgb('#1a1a1a'));
+  } else if (spec.cap) {
+    // Workshop cap with a brim.
+    pushBox(tris, 0, 51.5, 0, 13, 4, 12, hexRgb(spec.cap));
+    pushBox(tris, 0, 50, 8, 12, 2, 5, hexRgb(spec.cap));
+  } else {
+    // Hair: cap + back.
+    pushBox(tris, 0, 51, 0, 15, 5, 13, hair);
+    pushBox(tris, 0, 46, -6, 15, 8, 2.5, hair);
+  }
+  return tris;
+}
+
+// Place a built person at world (x, z), facing rotY, scaled by s, lifted by yOff.
+function placePerson(tris, personTris, x, z, rotY = 0, s = 1, yOff = 0) {
+  const c = Math.cos(rotY), sn = Math.sin(rotY);
+  for (const t of personTris) {
+    const p = [];
+    for (let i = 0; i < 3; i++) {
+      const lx = t[i * 3] * s, ly = t[i * 3 + 1] * s, lz = t[i * 3 + 2] * s;
+      p.push([lx * c + lz * sn + x, ly + yOff, -lx * sn + lz * c + z]);
+    }
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+  }
+}
+
+// ---------- procedural motorbike ----------
+function buildBike() {
+  const tris = [];
+  const red = hexRgb('#b03a2e');
+  const dark = hexRgb('#222222');
+  const steel = hexRgb('#8a8f96');
+  // Wheels: low-segment cylinders rotated so the axis is along X.
+  // (pushCyl is Y-axis; rotate the points: (x,y,z) -> (x,z,-y) gives X-axis.)
+  function wheel(cx, cz) {
+    const tmp = [];
+    pushCyl(tmp, 0, 0, 0, 7, 4, 8, dark);
+    for (const t of tmp) {
+      const p = [];
+      for (let i = 0; i < 3; i++) {
+        const [x, y, z] = [t[i * 3], t[i * 3 + 1], t[i * 3 + 2]];
+        p.push([x + cx, z + 8, -y + cz]);
+      }
+      pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+    }
+  }
+  wheel(-16, 0);
+  wheel(16, 0);
+  // Body, seat, tank, handlebars.
+  pushBox(tris, 0, 10, 0, 34, 6, 8, red);
+  pushBox(tris, -6, 15, 0, 14, 4, 8, hexRgb('#3a2a1a'));
+  pushBox(tris, 8, 15, 0, 10, 5, 8, red);
+  pushBox(tris, 16, 18, 0, 3, 6, 3, steel);
+  pushBox(tris, 16, 21, 0, 12, 2, 2, steel);
+  return tris;
+}
+const BIKE_TRIS = buildBike();
+
+export { PAL, pushTri, pushQuad, pushBox, pushPrismRoof, pushCyl, pushCone, pushBlob, instanceAsset, buildPerson, placePerson, BIKE_TRIS };
+
+// ---------- static scene ----------
+// Build once per map seed: ground, roads, river, bridge, district floors,
+// Sculta buildings/stalls, houses, trees, decor, banners.
+// Returns { ground, objects, shadows, signs, glow } where ground/objects are
+// tri lists, shadows are {x,z,w,d} footprint quads, signs are
+// {x,y,z,halfW,label,labelEn} in world coords, glow are {x,y,z} night lights.
+function mixHex(a, b, t) {
+  const ca = hexRgb(a), cb = hexRgb(b);
+  return [Math.round(ca[0] * (1 - t) + cb[0] * t), Math.round(ca[1] * (1 - t) + cb[1] * t), Math.round(ca[2] * (1 - t) + cb[2] * t)];
+}
+function inDistrict(x, y) {
+  for (const d of DISTRICTS) {
+    if (x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h) return d;
+  }
+  return null;
+}
+const HOUSE_VARIANT = {
+  '#c96f4a': 'house_a', '#7d9b6a': 'house_b', '#b5533c': 'house_c', '#8a6d4b': 'house_d',
+};
+const STALLS = [
+  { name: 'stall_sayur', label: 'SAYUR', labelEn: 'VEGETABLES' },
+  { name: 'stall_buah', label: 'BUAH', labelEn: 'FRUIT' },
+  { name: 'stall_ikan', label: 'IKAN', labelEn: 'FISH' },
+  { name: 'stall_bumbu', label: 'BUMBU', labelEn: 'SPICES' },
+];
+
+function buildStatic(map) {
+  const ground = [], objects = [], shadows = [], signs = [], glow = [];
+  const W = MAP_W * TILE, H = MAP_H * TILE;
+  const grass = hexRgb(PAL.grass);
+  // Big grass base, extended far past the map so the camera never sees the void.
+  pushQuad(ground, [-1000, 0, -1000], [W + 600, 0, -1000], [W + 600, 0, H + 600], [-1000, 0, H + 600], grass);
+  // Road tiles, merged into horizontal runs.
+  for (let y = 0; y < MAP_H; y++) {
+    let x = 0;
+    while (x < MAP_W) {
+      if (tileAt(map, x, y) !== T_ROAD) { x++; continue; }
+      let x1 = x;
+      while (x1 + 1 < MAP_W && tileAt(map, x1 + 1, y) === T_ROAD) x1++;
+      pushQuad(ground, [x * TILE, 0.05, y * TILE], [(x1 + 1) * TILE, 0.05, y * TILE], [(x1 + 1) * TILE, 0.05, (y + 1) * TILE], [x * TILE, 0.05, (y + 1) * TILE], hexRgb(PAL.road));
+      x = x1 + 1;
+    }
+  }
+  // River (one big quad) + bridge deck area left open for the bridge box.
+  pushQuad(ground, [0, 0.1, RIVER.y0 * TILE], [W, 0.1, RIVER.y0 * TILE], [W, 0.1, (RIVER.y1 + 1) * TILE], [0, 0.1, (RIVER.y1 + 1) * TILE], hexRgb(PAL.water));
+  // District floors (district ground colour mixed 35% over grass).
+  for (const d of DISTRICTS) {
+    if (d.id === 'jembatan') continue; // the river/bridge is the floor here
+    const c = mixHex(PAL.grass, d.ground, 0.55);
+    pushQuad(ground, [d.x * TILE, 0.15, d.y * TILE], [(d.x + d.w) * TILE, 0.15, d.y * TILE], [(d.x + d.w) * TILE, 0.15, (d.y + d.h) * TILE], [d.x * TILE, 0.15, (d.y + d.h) * TILE], c);
+  }
+  // Helper: place a Sculta building, record its shadow + sign.
+  function building(name, cx, cz, s, signLocal, label, labelEn) {
+    instanceAsset(objects, name, cx, cz, 0, s);
+    const m = ASSETS[name];
+    if (m) {
+      // Shadow footprint from the mesh's local bbox (approx: use the asset's
+      // known footprint via a fixed per-name size).
+      const fp = FOOTPRINT[name] || [100, 80];
+      shadows.push({ x: cx, z: cz, w: fp[0] * s + 12, d: fp[1] * s + 12 });
+    }
+    if (signLocal) {
+      // Sculta local (lx,ly,lz) -> game (lx, lz, -ly), scaled.
+      signs.push({
+        x: cx + signLocal[0] * s, y: signLocal[2] * s, z: cz - signLocal[1] * s,
+        halfW: (signLocal[3] || 75) * s, label, labelEn,
+      });
+    }
+  }
+  const dc = (id) => DISTRICTS.find((d) => d.id === id);
+  const centre = (d) => [(d.x + d.w / 2) * TILE, (d.y + d.h / 2) * TILE];
+  // Warteg (full scale — the heart of the kampung).
+  let [cx, cz] = centre(dc('warteg'));
+  building('warteg', cx, cz, 1.0, [0, -110, 120, 100], 'WARTEG', 'WARTEG STALL');
+  // Mosque (full scale).
+  [cx, cz] = centre(dc('masjid'));
+  building('mosque', cx, cz, 1.0, [0, -16, 105, 65], 'MASJID', 'MOSQUE');
+  // Ronda post.
+  [cx, cz] = centre(dc('ronda'));
+  building('ronda', cx, cz, 1.0, [0, 63, 45, 55], 'POS RONDA', 'NIGHT POST');
+  // Bengkel: workshop (west, 0.7) + coffee shop (east, 0.7).
+  [cx, cz] = centre(dc('bengkel'));
+  building('workshop', cx - 75, cz, 0.7, [0, 83, 70, 70], 'BENGKEL', 'WORKSHOP & CAFÉ');
+  building('coffee', cx + 95, cz, 0.7, [0, -69, 70, 50], 'KOPI', 'COFFEE SHOP');
+  // Pasar: four stalls in a row.
+  [cx, cz] = centre(dc('pasar'));
+  STALLS.forEach((s, i) => {
+    const sx = cx + (i - 1.5) * 96;
+    instanceAsset(objects, s.name, sx, cz, 0, 1.0);
+    shadows.push({ x: sx, z: cz, w: 92, d: 72 });
+    signs.push({ x: sx, y: 74, z: cz - 28, halfW: 40, label: s.label, labelEn: s.labelEn });
+  });
+  // Lapangan: football field — mowed stripes, white lines, goals.
+  {
+    const d = dc('lapangan');
+    const x0 = d.x * TILE, z0 = d.y * TILE, w = d.w * TILE, h = d.h * TILE;
+    const stripe = hexRgb('#a3d165'), base = hexRgb('#6f9e4a');
+    for (let i = 0; i < 5; i++) {
+      pushQuad(ground, [x0 + 8 + i * ((w - 16) / 5), 0.2, z0 + 8], [x0 + 8 + (i + 0.5) * ((w - 16) / 5), 0.2, z0 + 8], [x0 + 8 + (i + 0.5) * ((w - 16) / 5), 0.2, z0 + h - 8], [x0 + 8 + i * ((w - 16) / 5), 0.2, z0 + h - 8], i % 2 ? stripe : base);
+    }
+    // White lines: border + halfway line (thin quads).
+    const white = hexRgb('#ffffff');
+    const line = (x1, z1, x2, z2) => pushQuad(ground, [x1, 0.25, z1], [x2, 0.25, z1], [x2, 0.25, z2], [x1, 0.25, z2], white);
+    line(x0 + 20, z0 + 20, x0 + w - 20, z0 + 22);
+    line(x0 + 20, z0 + h - 22, x0 + w - 20, z0 + h - 20);
+    line(x0 + 20, z0 + 20, x0 + 22, z0 + h - 20);
+    line(x0 + w - 22, z0 + 20, x0 + w - 20, z0 + h - 20);
+    line(x0 + w / 2 - 1, z0 + 20, x0 + w / 2 + 1, z0 + h - 20);
+    // Goals (white frames) at the west and east ends.
+    const goal = (gx) => {
+      pushBox(objects, gx, 14, z0 + h / 2, 4, 28, 56, white);
+      pushBox(objects, gx, 27, z0 + h / 2, 4, 2, 56, white);
+    };
+    goal(x0 + 16);
+    goal(x0 + w - 16);
+  }
+  // Jembatan: bridge deck + rails over the river.
+  {
+    const bx0 = RIVER.bridgeX0 * TILE, bx1 = (RIVER.bridgeX1 + 1) * TILE;
+    const bz0 = RIVER.y0 * TILE, bz1 = (RIVER.y1 + 1) * TILE;
+    const bcx = (bx0 + bx1) / 2, bcz = (bz0 + bz1) / 2;
+    pushBox(objects, bcx, 4, bcz, bx1 - bx0, 8, bz1 - bz0, hexRgb(PAL.bridge));
+    pushBox(objects, bx0 + 4, 12, bcz, 6, 10, bz1 - bz0, hexRgb(PAL.bridgeDark));
+    pushBox(objects, bx1 - 4, 12, bcz, 6, 10, bz1 - bz0, hexRgb(PAL.bridgeDark));
+    // Plank lines across the deck + rail posts, so it reads as a bridge.
+    for (let i = 0; i < 6; i++) {
+      const pz = bz0 + ((i + 0.5) * (bz1 - bz0)) / 6;
+      pushBox(objects, bcx, 8.5, pz, bx1 - bx0 - 8, 1, 5, hexRgb(PAL.bridgeDark));
+    }
+    for (let i = 0; i < 5; i++) {
+      const pz = bz0 + ((i + 0.5) * (bz1 - bz0)) / 5;
+      pushBox(objects, bx0 + 4, 20, pz, 5, 12, 5, hexRgb(PAL.bridgeDark));
+      pushBox(objects, bx1 - 4, 20, pz, 5, 12, 5, hexRgb(PAL.bridgeDark));
+    }
+    shadows.push({ x: bcx, z: bcz, w: bx1 - bx0 + 8, d: bz1 - bz0 + 8 });
+  }
+  // Houses (skip any inside a district rect — the district building owns it).
+  for (const h of map.houses) {
+    if (inDistrict(h.x, h.y) || inDistrict(h.x + 1, h.y + 1)) continue;
+    const name = HOUSE_VARIANT[h.color] || 'house_a';
+    const hx = (h.x + h.w / 2) * TILE, hz = (h.y + h.h / 2) * TILE;
+    instanceAsset(objects, name, hx, hz, 0, 0.65);
+    shadows.push({ x: hx, z: hz, w: 74, d: 60 });
+  }
+  // Trees (skip inside districts).
+  map.trees.forEach((tr, i) => {
+    if (inDistrict(tr.x, tr.y)) return;
+    const tx = tr.x * TILE + 16, tz = tr.y * TILE + 16;
+    const rot = ((i * 137.5) % 360) * (Math.PI / 180);
+    instanceAsset(objects, tr.big ? 'tree_big' : 'tree_small', tx, tz, rot, tr.big ? 1.15 : 1.0);
+    shadows.push({ x: tx, z: tz, w: tr.big ? 70 : 50, d: tr.big ? 70 : 50 });
+  });
+  // Decor.
+  for (const d of map.decor || []) {
+    if (inDistrict(d.x, d.y)) continue;
+    const dx = d.x * TILE, dz = d.y * TILE;
+    const cx2 = dx + 32, cz2 = dz + 32;
+    if (d.kind === 'bench') {
+      instanceAsset(objects, 'bench', cx2, cz2, 0, 1.0);
+      shadows.push({ x: cx2, z: cz2, w: 60, d: 26 });
+    } else if (d.kind === 'lamp') {
+      instanceAsset(objects, 'lamp', cx2, cz2, 0, 1.0);
+      shadows.push({ x: cx2, z: cz2, w: 18, d: 18 });
+      glow.push({ x: cx2, y: 60, z: cz2 });
+    } else if (d.kind === 'flowers') {
+      pushBox(objects, cx2, 4, cz2, 56, 8, 44, hexRgb('#7a5230'));
+      const cols = ['#e84393', '#f1c40f', '#ffffff', '#e67e22', '#9b59b6'];
+      for (let i = 0; i < 10; i++) {
+        const fx = dx + 12 + (i % 5) * 10, fz = dz + 14 + Math.floor(i / 5) * 18;
+        pushBlob(objects, fx, 12, fz, 4, hexRgb(cols[(i + d.x + d.y) % 5]));
+      }
+    } else if (d.kind === 'garden') {
+      pushBox(objects, cx2, 4, cz2, 88, 8, 44, hexRgb('#6b4a2f'));
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 7; c++) {
+          pushBlob(objects, dx + 14 + c * 11, 12, dz + 18 + r * 13, 4.5, hexRgb(r % 2 ? '#4e8a3e' : '#6fbf4a'));
+        }
+      }
+    } else if (d.kind === 'pond') {
+      pushCyl(objects, cx2, 2, cz2, 28, 4, 12, hexRgb(PAL.water));
+      pushCyl(objects, cx2, 3, cz2, 20, 2, 12, hexRgb(PAL.waterLight));
+    } else if (d.kind === 'hay') {
+      pushCone(objects, cx2, 24, cz2, 24, 40, 8, hexRgb('#d9a441'));
+    } else if (d.kind === 'coop') {
+      pushBox(objects, cx2, 15, cz2, 48, 30, 40, hexRgb('#8a6d4b'));
+      pushPrismRoof(objects, cx2, 30, cz2, 56, 18, 48, hexRgb('#b03a2e'));
+      pushBlob(objects, dx + 16, 6, dz + 54, 5, hexRgb('#ffffff'));
+      pushBlob(objects, dx + 48, 6, dz + 56, 5, hexRgb('#ffffff'));
+      shadows.push({ x: cx2, z: cz2, w: 60, d: 52 });
+    }
+  }
+  // Pennant banners across the warteg and the pasar (small triangles on a line).
+  const bannerCols = ['#e74c3c', '#f1c40f', '#2ecc71', '#2980b9', '#e84393'];
+  for (const d of [dc('warteg'), dc('pasar')]) {
+    const y = 92; // strung high, above the roof line
+    for (let i = 0; i < d.w * 2; i++) {
+      const x = d.x * TILE + 8 + i * 16;
+      const z = d.y * TILE + 6;
+      const c = hexRgb(bannerCols[i % bannerCols.length]);
+      pushTri(objects, [x, y, z], [x + 12, y, z], [x + 6, y - 10, z], c);
+    }
+  }
+  finalizeTris(ground);
+  finalizeTris(objects);
+  return { ground, objects, shadows, signs, glow };
+}
+// Asset footprints (width x depth, local units) for contact shadows.
+const FOOTPRINT = {
+  warteg: [280, 210], mosque: [360, 210], workshop: [300, 200], ronda: [200, 160],
+  coffee: [190, 150], house_a: [105, 85], house_b: [105, 85], house_c: [105, 85], house_d: [105, 85],
+  tree_big: [60, 60], tree_small: [44, 44], lamp: [14, 14], bench: [56, 20],
+  stall_sayur: [88, 62], stall_buah: [88, 62], stall_ikan: [88, 62], stall_bumbu: [88, 62],
+};
+
+export { buildStatic, mixHex, STALLS };
+
+// ---------- static-triangle precomputation (performance) ----------
+// Append the flat-shading normal (nx,ny,nz) and sun shade (0..1) to each
+// tri so the per-frame emit() does not recompute cross products. A tri
+// becomes 16 numbers: [x0,y0,z0,x1,y1,z1,x2,y2,z2,r,g,b,nx,ny,nz,shade].
+// Flat ground-like faces are flipped to point up (see render.js).
+function finalizeTris(tris) {
+  for (const t of tris) {
+    const ax = t[3] - t[0], ay = t[4] - t[1], az = t[5] - t[2];
+    const bx = t[6] - t[0], by = t[7] - t[1], bz = t[8] - t[2];
+    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    if (ny < -0.9) ny = -ny;
+    const shade = 0.5 + 0.5 * Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
+    t.push(nx, ny, nz, shade);
+  }
+  return tris;
+}
+export { finalizeTris };

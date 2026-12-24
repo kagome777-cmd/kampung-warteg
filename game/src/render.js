@@ -1,5 +1,11 @@
-// Canvas renderer: paints the kampung, its people, the motorbike, the minimap
-// and the day/night light. All art is procedural — no image files.
+// 3D low-poly renderer for Kampung Warteg — software 3D on the 2D canvas.
+// Same interface as the old 2D renderer: createRenderer(canvas) returns
+// { draw, resize, cameraFor, pickGround }. Game logic is untouched; only the
+// painting changes. All art is procedural (boxes/prisms/cylinders) plus
+// Sculta GLB meshes (game/src/assets3d.js) — no image files, no WebGL.
+// Style: A Short Hike / Townscaper — cozy, bright, charming. Perspective
+// follow camera, south of the player looking north (building fronts + signs
+// face south). Warm sun + cool fill, flat shading, one shared palette.
 import {
   TILE, MAP_W, MAP_H, DISTRICTS, RIVER,
 } from './config.js';
@@ -7,18 +13,103 @@ import {
   T_GRASS, T_ROAD, T_WATER, T_BRIDGE, T_FLOOR, T_WALL, tileAt, districtAt,
 } from './world.js';
 import { clockText, daylight, hourOf } from './world.js';
+import {
+  PAL, buildStatic, buildPerson, placePerson, pushTri, pushQuad, pushBox, pushBlob, BIKE_TRIS,
+} from './render3d.js';
 
-const GROUND_COLORS = {
-  [T_GRASS]: '#8fae5e',
-  [T_ROAD]: '#c2a06b',
-  [T_WATER]: '#4f8fb5',
-  [T_BRIDGE]: '#a97e50',
-  [T_FLOOR]: '#cbb28a',
-  [T_WALL]: '#8a6d4b',
-};
+// ---------- tiny 3D math ----------
+function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vcross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+function vnorm(a) {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+function hexRgb(hex) {
+  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+}
+
+// Sun: warm, from the south-east and high.
+const SUN = vnorm([0.45, 0.85, 0.55]);
+const NEAR = 2;
+
+// Camera: south of the player, looking north, ~50° down, 55° vertical FOV.
+function makeCamera(player, W, H) {
+  const eye = [player.x, 380, player.y + 250];
+  const target = [player.x, 0, player.y - 70];
+  const f = vnorm(vsub(target, eye));
+  const r = vnorm(vcross(f, [0, 1, 0]));
+  const u = vcross(r, f);
+  const tanV = Math.tan((55 * Math.PI) / 360);
+  const tanH = tanV * (W / H);
+  return { eye, f, r, u, tanV, tanH, W, H };
+}
+function toCam(cam, p) {
+  const d = [p[0] - cam.eye[0], p[1] - cam.eye[1], p[2] - cam.eye[2]];
+  return [vdot(d, cam.r), vdot(d, cam.u), vdot(d, cam.f)];
+}
+function project(cam, c) {
+  // c: camera-space [x, y, z]. Returns [sx, sy] or null if behind near.
+  if (c[2] < NEAR) return null;
+  const sx = cam.W / 2 + (c[0] / (c[2] * cam.tanH)) * (cam.W / 2);
+  const sy = cam.H / 2 - (c[1] / (c[2] * cam.tanV)) * (cam.H / 2);
+  return [sx, sy];
+}
+// Clip a triangle (3 camera-space points) against cz >= NEAR.
+// Returns a list of triangles (each 3 points) or [].
+function clipTri(p0, p1, p2) {
+  // Sutherland–Hodgman against the single plane z >= NEAR.
+  const input = [p0, p1, p2];
+  const output = [];
+  for (let i = 0; i < input.length; i++) {
+    const cur = input[i];
+    const prev = input[(i + input.length - 1) % input.length];
+    const curIn = cur[2] >= NEAR;
+    const prevIn = prev[2] >= NEAR;
+    if (curIn) {
+      if (!prevIn) output.push(intersect(prev, cur));
+      output.push(cur);
+    } else if (prevIn) {
+      output.push(intersect(prev, cur));
+    }
+  }
+  if (output.length < 3) return [];
+  // Fan-triangulate.
+  const tris = [];
+  for (let i = 1; i < output.length - 1; i++) tris.push([output[0], output[i], output[i + 1]]);
+  return tris;
+}
+function intersect(a, b) {
+  const t = (NEAR - a[2]) / (b[2] - a[2]);
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR];
+}
+// Ground point under a screen pixel (for click-to-serve). Returns {x, y}
+// in world (2D) coords, or null if the ray points at the sky.
+function groundAt(cam, sx, sy) {
+  const dx = ((sx - cam.W / 2) / (cam.W / 2)) * cam.tanH;
+  const dy = ((cam.H / 2 - sy) / (cam.H / 2)) * cam.tanV;
+  // World direction = r*dx + u*dy + f*1.
+  const dir = [
+    cam.r[0] * dx + cam.u[0] * dy + cam.f[0],
+    cam.r[1] * dx + cam.u[1] * dy + cam.f[1],
+    cam.r[2] * dx + cam.u[2] * dy + cam.f[2],
+  ];
+  if (dir[1] >= -0.001) return null;
+  const t = -cam.eye[1] / dir[1];
+  if (t < 0) return null;
+  return { x: cam.eye[0] + dir[0] * t, y: cam.eye[2] + dir[2] * t };
+}
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
+  let staticScene = null;
+  let staticSeed = -1;
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -28,156 +119,21 @@ export function createRenderer(canvas) {
   resize();
   window.addEventListener('resize', resize);
 
-  /** Camera: centre on the player, clamped to the map. */
+  /** Camera: centre on the player, clamped to the map. (2D-compat stub.) */
   function cameraFor(player) {
-    const w = MAP_W * TILE;
-    const h = MAP_H * TILE;
-    const x = Math.max(0, Math.min(w - canvas.width, player.x - canvas.width / 2));
-    const y = Math.max(0, Math.min(h - canvas.height, player.y - canvas.height / 2));
-    return { x, y };
+    return { x: 0, y: 0 };
+  }
+  function pickGround(sx, sy, player) {
+    const cam = makeCamera(player, canvas.width, canvas.height);
+    return groundAt(cam, sx, sy);
   }
 
-  function drawPerson(x, y, shirt, name, opts = {}) {
-    const bob = opts.moving ? Math.sin((opts.t || 0) * 10) * 1.5 : 0;
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + 16, 15, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // body (larger so a character reads as a figure, not a dot, at 1280x720)
-    ctx.fillStyle = shirt;
-    ctx.beginPath();
-    ctx.arc(x, y + bob, 13, 0, Math.PI * 2);
-    ctx.fill();
-    // head
-    ctx.fillStyle = '#f2c89b';
-    ctx.beginPath();
-    ctx.arc(x, y - 17 + bob, 10, 0, Math.PI * 2);
-    ctx.fill();
-    // hair / headscarf
-    ctx.fillStyle = opts.scarf || '#3a2a1a';
-    ctx.beginPath();
-    ctx.arc(x, y - 20 + bob, 10, Math.PI, 0);
-    ctx.fill();
-    if (opts.bike) {
-      ctx.fillStyle = '#b03a2e';
-      ctx.fillRect(x - 20, y + 6, 40, 8);
-      ctx.fillStyle = '#222';
-      ctx.beginPath();
-      ctx.arc(x - 16, y + 16, 7, 0, Math.PI * 2);
-      ctx.arc(x + 16, y + 16, 7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (name) {
-      ctx.font = 'bold 12px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(name, x + 1, y - 36 + bob);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(name, x, y - 37 + bob);
-    }
-  }
-
-  function drawBuilding(d, t) {
-    const x0 = d.x * TILE;
-    const y0 = d.y * TILE;
-    const w = d.w * TILE;
-    const h = d.h * TILE;
-    if (d.id === 'masjid') {
-      // Mosque: white hall, green dome, one minaret.
-      ctx.fillStyle = '#f5efe0';
-      ctx.fillRect(x0 + 20, y0 + 30, w - 40, h - 50);
-      ctx.fillStyle = '#2e8b57';
-      ctx.beginPath();
-      ctx.arc(x0 + w / 2, y0 + 32, 34, Math.PI, 0);
-      ctx.fill();
-      ctx.fillStyle = '#d4af37';
-      ctx.fillRect(x0 + w / 2 - 2, y0 + 2, 4, 14);
-      ctx.fillStyle = '#e8e0cc';
-      ctx.fillRect(x0 + 8, y0 + 8, 14, h - 30);
-      ctx.fillStyle = '#2e8b57';
-      ctx.beginPath();
-      ctx.moveTo(x0 + 15, y0 + 8);
-      ctx.lineTo(x0 + 8, y0 - 6);
-      ctx.lineTo(x0 + 22, y0 - 6);
-      ctx.closePath();
-      ctx.fill();
-      return;
-    }
-    if (d.id === 'lapangan') {
-      // Football field: mowed stripes, lines, two goals.
-      ctx.fillStyle = '#79a94e';
-      ctx.fillRect(x0 + 8, y0 + 8, w - 16, h - 16);
-      ctx.fillStyle = '#8cbf60';
-      for (let i = 0; i < 5; i++) ctx.fillRect(x0 + 8 + i * ((w - 16) / 5), y0 + 8, (w - 16) / 10, h - 16);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x0 + 20, y0 + 20, w - 40, h - 40);
-      ctx.beginPath();
-      ctx.moveTo(x0 + w / 2, y0 + 20);
-      ctx.lineTo(x0 + w / 2, y0 + h - 20);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x0 + w / 2, y0 + h / 2, 26, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(x0 + 14, y0 + h / 2 - 22, 6, 44);
-      ctx.fillRect(x0 + w - 20, y0 + h / 2 - 22, 6, 44);
-      return;
-    }
-    if (d.id === 'pasar') {
-      // Market stalls: striped awnings in a row.
-      const cols = ['#e74c3c', '#f39c12', '#27ae60', '#2980b9'];
-      for (let i = 0; i < 4; i++) {
-        const sx = x0 + 14 + i * ((w - 28) / 4);
-        ctx.fillStyle = '#8a6d4b';
-        ctx.fillRect(sx, y0 + 40, (w - 28) / 4 - 8, 34);
-        ctx.fillStyle = cols[i % 4];
-        ctx.beginPath();
-        ctx.moveTo(sx - 4, y0 + 42);
-        ctx.lineTo(sx + (w - 28) / 8, y0 + 18);
-        ctx.lineTo(sx + (w - 28) / 4 - 4, y0 + 42);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(['SAYUR', 'BUAH', 'IKAN', 'BUMBU'][i], sx + (w - 28) / 8 - 4, y0 + 62);
-      }
-      return;
-    }
-    // Default: a house/shop with a pitched roof and a sign.
-    const roofColors = { warteg: '#b03a2e', ronda: '#5d6d7e', bengkel: '#2c3e70', jembatan: '#7d5a3c' };
-    ctx.fillStyle = '#f5e6c8';
-    ctx.fillRect(x0 + 12, y0 + 34, w - 24, h - 46);
-    ctx.fillStyle = roofColors[d.id] || '#b03a2e';
-    ctx.beginPath();
-    ctx.moveTo(x0 + 4, y0 + 38);
-    ctx.lineTo(x0 + w / 2, y0 + 6);
-    ctx.lineTo(x0 + w - 4, y0 + 38);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#6b4a2f';
-    ctx.fillRect(x0 + w / 2 - 12, y0 + h - 26, 24, 26);
-    // Sign board with the district name, bilingual: Indonesian + English.
-    ctx.fillStyle = '#fff8e7';
-    ctx.fillRect(x0 + w / 2 - 52, y0 + 44, 104, 36);
-    ctx.strokeStyle = '#6b4a2f';
-    ctx.strokeRect(x0 + w / 2 - 52, y0 + 44, 104, 36);
-    ctx.fillStyle = '#333';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(d.label, x0 + w / 2, y0 + 58);
-    ctx.fillStyle = '#666';
-    ctx.font = '9px sans-serif';
-    ctx.fillText(d.labelEn || '', x0 + w / 2, y0 + 73);
-  }
-
+  // ---- screen-space overlays (from the 2D renderer) ----
   function drawMinimap(world, view) {
     const mw = 168;
     const mh = Math.round((168 * MAP_H) / MAP_W);
     const mx = canvas.width - mw - 12;
-    const my = 64;
+    const my = 100;
     const sx = mw / (MAP_W * TILE);
     const sy = mh / (MAP_H * TILE);
     ctx.save();
@@ -192,7 +148,6 @@ export function createRenderer(canvas) {
       ctx.fillStyle = d.id === 'warteg' ? '#e74c3c' : '#d9c27a';
       ctx.fillRect(mx + d.x * TILE * sx, my + d.y * TILE * sy, d.w * TILE * sx, d.h * TILE * sy);
     }
-    // Route: the road from the player to the warteg.
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 3]);
@@ -202,7 +157,6 @@ export function createRenderer(canvas) {
     ctx.lineTo(mx + (warteg.x + warteg.w / 2) * TILE * sx, my + (warteg.y + warteg.h / 2) * TILE * sy);
     ctx.stroke();
     ctx.setLineDash([]);
-    // Player dot.
     ctx.fillStyle = '#ffeb3b';
     ctx.beginPath();
     ctx.arc(mx + world.player.x * sx, my + world.player.y * sy, 4, 0, Math.PI * 2);
@@ -243,286 +197,346 @@ export function createRenderer(canvas) {
   function draw(view, screen, t) {
     const { world, neighbours, customers, toasts, fishing } = view;
     const { map, state, player } = world;
-    const cam = cameraFor(player);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.translate(-cam.x, -cam.y);
-    const x0 = Math.max(0, Math.floor(cam.x / TILE));
-    const y0 = Math.max(0, Math.floor(cam.y / TILE));
-    const x1 = Math.min(MAP_W - 1, Math.ceil((cam.x + canvas.width) / TILE));
-    const y1 = Math.min(MAP_H - 1, Math.ceil((cam.y + canvas.height) / TILE));
-    // Ground.
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const tile = tileAt(map, x, y);
-        ctx.fillStyle = GROUND_COLORS[tile];
-        ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-        if (tile === T_WATER) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-          ctx.lineWidth = 1;
-          const wob = Math.sin(t * 2 + y * 1.3 + x * 0.7) * 3;
-          ctx.beginPath();
-          ctx.moveTo(x * TILE + 4, y * TILE + 16 + wob);
-          ctx.lineTo(x * TILE + 28, y * TILE + 16 + wob);
-          ctx.stroke();
-        }
-        // Wildflowers: small but clearly flowers — a stem, five petals and a
-        // yellow heart — so the grass reads as planted, never as static.
-        if (tile === T_GRASS && (x * 5 + y * 11) % 17 === 0) {
-          const fx = x * TILE + 16;
-          const fy = y * TILE + 16;
-          const petal = ['#e84393', '#f1c40f', '#ffffff', '#e67e22'][(x + y) % 4];
-          ctx.fillStyle = '#2e7d32';
-          ctx.fillRect(fx - 1, fy - 2, 2, 8);
-          ctx.fillStyle = petal;
-          for (const [ox, oy] of [[-4, -4], [4, -4], [0, -8], [-5, 1], [5, 1]]) {
-            ctx.beginPath();
-            ctx.arc(fx + ox, fy + oy, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = '#f1c40f';
-          ctx.beginPath();
-          ctx.arc(fx, fy - 3, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (tile === T_ROAD) {
-          ctx.fillStyle = 'rgba(255,255,255,0.18)';
-          ctx.fillRect(x * TILE + 14, y * TILE + 14, 4, 4);
-        }
+    const W = canvas.width, H = canvas.height;
+    const cam = makeCamera(player, W, H);
+    const light = daylight(state.clock);
+    const hour = hourOf(state.clock);
+    const dusk = hour >= 17 && hour < 19.5;
+    const night = light < 0.9;
+
+    if (!staticScene || staticSeed !== world.seed) {
+      staticScene = buildStatic(map);
+      staticSeed = world.seed;
+    }
+    const { ground, objects, shadows, signs, glow } = staticScene;
+
+    // Visible ground bbox (screen corners -> y=0), expanded for tall objects.
+    const corners = [
+      groundAt(cam, 0, 0), groundAt(cam, W, 0),
+      groundAt(cam, 0, H), groundAt(cam, W, H),
+    ].filter(Boolean);
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const c of corners) {
+      minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x);
+      minZ = Math.min(minZ, c.y); maxZ = Math.max(maxZ, c.y);
+    }
+    if (!corners.length) { minX = -400; maxX = 2000; minZ = -400; maxZ = 1600; }
+    const M = 160;
+    minX -= M; maxX += M; minZ -= M; maxZ += M;
+    const inView = (tri) => {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let i = 0; i < 3; i++) {
+        x0 = Math.min(x0, tri[i * 3]); x1 = Math.max(x1, tri[i * 3]);
+        z0 = Math.min(z0, tri[i * 3 + 2]); z1 = Math.max(z1, tri[i * 3 + 2]);
+      }
+      return x1 >= minX && x0 <= maxX && z1 >= minZ && z0 <= maxZ;
+    };
+
+    // ---- assemble the dynamic triangles (characters, bike, water, festival)
+    const dyn = [];
+    const dynShadows = [];
+    const personCache = {};
+    function personFor(spec) {
+      const key = spec.shirt + '|' + (spec.kerudung || '') + '|' + (spec.peci ? 'peci' : '') + '|' + (spec.cap || '') + '|' + (spec.apron ? 'apron' : '');
+      if (!personCache[key]) personCache[key] = buildPerson(spec);
+      return personCache[key];
+    }
+    // Neighbours (face south, toward the camera).
+    const nameSpots = [];
+    for (const n of neighbours) {
+      const spec = {
+        shirt: n.shirt,
+        kerudung: n.id === 'tini' ? '#c0392b' : n.id === 'wulan' ? '#d35400' : null,
+        peci: n.id === 'sobri',
+        cap: n.id === 'dimas' ? '#2c3e70' : null,
+        phase: 0, moving: false,
+      };
+      const tris = personFor(spec);
+      const px = n.tx * TILE + 16, pz = n.ty * TILE + 16;
+      placePerson(dyn, tris, px, pz, 0, 1.15);
+      dynShadows.push({ x: px, z: pz, w: 30, d: 18 });
+      nameSpots.push({ x: px, y: 58, z: pz, name: n.name });
+    }
+    // Rush customers (face south, toward the counter/camera).
+    const bubbleSpots = [];
+    if (customers) {
+      for (const c of customers) {
+        const tris = personFor({ shirt: c.shirt, phase: 0, moving: false });
+        placePerson(dyn, tris, c.x, c.y, 0, 1.15);
+        dynShadows.push({ x: c.x, z: c.y, w: 30, d: 18 });
+        bubbleSpots.push({ x: c.x, y: 62, z: c.y, short: c.short || '?', patience: c.patience });
       }
     }
-    // District floors tint + labels on the ground.
-    for (const d of DISTRICTS) {
-      ctx.fillStyle = d.ground;
-      ctx.globalAlpha = 0.35;
-      ctx.fillRect(d.x * TILE, d.y * TILE, d.w * TILE, d.h * TILE);
-      ctx.globalAlpha = 1;
-    }
-    // Houses and trees.
-    for (const h of map.houses) {
-      ctx.fillStyle = h.color;
-      ctx.fillRect(h.x * TILE, h.y * TILE, h.w * TILE, h.h * TILE);
-      ctx.fillStyle = 'rgba(0,0,0,0.2)';
-      ctx.fillRect(h.x * TILE, h.y * TILE, h.w * TILE, 6);
-    }
-    for (const tr of map.trees) {
-      if (tr.x < x0 - 1 || tr.x > x1 + 1 || tr.y < y0 - 1 || tr.y > y1 + 1) continue;
-      const cx = tr.x * TILE + 16;
-      const cy = tr.y * TILE + 16;
-      ctx.fillStyle = '#6b4a2f';
-      ctx.fillRect(cx - 2, cy + 2, 4, 10);
-      ctx.fillStyle = tr.big ? '#3f7a34' : '#4e8a3e';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 2, tr.big ? 15 : 11, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Kampung decorations (visual only): flower beds, vegetable gardens,
-    // benches, lamps, ponds, haystacks, chicken coops.
-    for (const d of map.decor || []) {
-      const dx = d.x * TILE;
-      const dy = d.y * TILE;
-      if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 - 2 || d.y > y1 + 2) continue;
-      if (d.kind === 'flowers') {
-        ctx.fillStyle = '#7a5230';
-        ctx.fillRect(dx + 4, dy + 6, 56, 44);
-        const cols = ['#e84393', '#f1c40f', '#ffffff', '#e67e22', '#9b59b6'];
-        for (let i = 0; i < 10; i++) {
-          const fx = dx + 12 + (i % 5) * 10;
-          const fy = dy + 14 + Math.floor(i / 5) * 18;
-          ctx.fillStyle = cols[(i + d.x + d.y) % 5];
-          ctx.beginPath();
-          ctx.arc(fx, fy, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#f1c40f';
-          ctx.beginPath();
-          ctx.arc(fx, fy, 1.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else if (d.kind === 'garden') {
-        ctx.fillStyle = '#6b4a2f';
-        ctx.fillRect(dx + 4, dy + 8, 88, 44);
-        for (let r = 0; r < 3; r++) {
-          ctx.fillStyle = r % 2 ? '#4e8a3e' : '#6fbf4a';
-          for (let c = 0; c < 7; c++) {
-            ctx.beginPath();
-            ctx.arc(dx + 14 + c * 11, dy + 18 + r * 13, 4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      } else if (d.kind === 'bench') {
-        ctx.fillStyle = '#8a6d4b';
-        ctx.fillRect(dx + 6, dy + 22, 52, 6);
-        ctx.fillRect(dx + 6, dy + 10, 52, 5);
-        ctx.fillStyle = '#6b4a2f';
-        ctx.fillRect(dx + 10, dy + 28, 5, 10);
-        ctx.fillRect(dx + 48, dy + 28, 5, 10);
-      } else if (d.kind === 'lamp') {
-        ctx.fillStyle = '#333';
-        ctx.fillRect(dx + 28, dy + 6, 4, 40);
-        ctx.fillStyle = '#ffd76a';
-        ctx.beginPath();
-        ctx.arc(dx + 30, dy + 6, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255, 215, 106, 0.25)';
-        ctx.beginPath();
-        ctx.arc(dx + 30, dy + 6, 16, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (d.kind === 'pond') {
-        ctx.fillStyle = '#4f8fb5';
-        ctx.beginPath();
-        ctx.ellipse(dx + 32, dy + 28, 28, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(dx + 32, dy + 28, 20, 12, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = '#2e7d32';
-        ctx.beginPath();
-        ctx.moveTo(dx + 8, dy + 44);
-        ctx.lineTo(dx + 6, dy + 30);
-        ctx.moveTo(dx + 56, dy + 44);
-        ctx.lineTo(dx + 58, dy + 30);
-        ctx.stroke();
-      } else if (d.kind === 'hay') {
-        ctx.fillStyle = '#d9a441';
-        ctx.beginPath();
-        ctx.moveTo(dx + 32, dy + 4);
-        ctx.lineTo(dx + 54, dy + 44);
-        ctx.lineTo(dx + 10, dy + 44);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#a87c2a';
-        ctx.beginPath();
-        ctx.moveTo(dx + 32, dy + 12);
-        ctx.lineTo(dx + 20, dy + 40);
-        ctx.moveTo(dx + 32, dy + 12);
-        ctx.lineTo(dx + 44, dy + 40);
-        ctx.stroke();
-      } else if (d.kind === 'coop') {
-        ctx.fillStyle = '#8a6d4b';
-        ctx.fillRect(dx + 8, dy + 20, 48, 30);
-        ctx.fillStyle = '#b03a2e';
-        ctx.beginPath();
-        ctx.moveTo(dx + 4, dy + 22);
-        ctx.lineTo(dx + 32, dy + 4);
-        ctx.lineTo(dx + 60, dy + 22);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        ctx.arc(dx + 16, dy + 54, 5, 0, Math.PI * 2);
-        ctx.arc(dx + 48, dy + 56, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#e74c3c';
-        ctx.beginPath();
-        ctx.arc(dx + 16, dy + 48, 2, 0, Math.PI * 2);
-        ctx.arc(dx + 48, dy + 50, 2, 0, Math.PI * 2);
-        ctx.fill();
+    // Player Sari (apron, pink kerudung scarf; faces her walking direction).
+    {
+      const spec = { shirt: '#e84393', kerudung: '#e84393', apron: true, phase: t * 10, moving: player.moving };
+      const tris = personFor(spec);
+      const rotY = player.dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      if (state.onBike) {
+        // Motorbike under Sari, facing her direction.
+        placeBike(dyn, player.x, player.y, player.dir >= 0 ? 0 : Math.PI);
+        placePerson(dyn, tris, player.x, player.y, rotY, 1.15, 8);
+      } else {
+        placePerson(dyn, tris, player.x, player.y, rotY, 1.15);
       }
+      dynShadows.push({ x: player.x, z: player.y, w: 30, d: 18 });
+      nameSpots.push({ x: player.x, y: 58, z: player.y, name: 'Sari' });
     }
-    // District buildings.
-    for (const d of DISTRICTS) drawBuilding(d, t);
-    // Pennant banners strung across the warteg and the market — the kampung's
-    // colours, visible from anywhere on the map.
-    const bannerCols = ['#e74c3c', '#f1c40f', '#2ecc71', '#2980b9', '#e84393'];
-    for (const d of [DISTRICTS[0], DISTRICTS[3]]) {
-      const y = d.y * TILE + 4;
-      for (let i = 0; i < d.w * 2; i++) {
-        const x = d.x * TILE + 8 + i * 16;
-        ctx.fillStyle = bannerCols[i % bannerCols.length];
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + 12, y);
-        ctx.lineTo(x + 6, y + 10);
-        ctx.closePath();
-        ctx.fill();
-      }
+    // Water shimmer streaks on the river (animated).
+    for (let i = 0; i < 10; i++) {
+      const sx = 60 + i * 150 + Math.sin(t * 2 + i * 1.3) * 6;
+      const sz = (RIVER.y0 + 1.5) * TILE + ((i % 3) - 1) * 30;
+      pushQuad(dyn, [sx, 0.2, sz], [sx + 44, 0.2, sz], [sx + 44, 0.2, sz + 3], [sx, 0.2, sz + 3], hexRgb('#7fb5d4'));
     }
     // Festival decorations on day 3 evening at the lapangan.
-    if (state.day === 3 && hourOf(state.clock) >= 17) {
+    if (state.day === 3 && hour >= 17) {
       const lap = DISTRICTS.find((d) => d.id === 'lapangan');
       const cols = ['#e74c3c', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22'];
       for (let i = 0; i < 10; i++) {
         const lx = lap.x * TILE + 20 + i * 40;
-        const ly = lap.y * TILE + 16 + Math.sin(t * 2 + i) * 3;
-        ctx.fillStyle = cols[i % 5];
-        ctx.beginPath();
-        ctx.arc(lx, ly, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffd76a';
-        ctx.fillRect(lx - 1, ly + 7, 2, 5);
+        const lz = lap.y * TILE + 16;
+        const ly = 100 + Math.sin(t * 2 + i) * 4;
+        pushBlob(dyn, lx, ly, lz, 7, hexRgb(cols[i % 5]));
       }
-      // Fireworks.
-      for (let i = 0; i < 3; i++) {
-        const fx = lap.x * TILE + 60 + i * 140;
-        const fy = lap.y * TILE - 30 + Math.sin(t * 3 + i * 2) * 8;
-        ctx.strokeStyle = cols[(i + 2) % 5];
-        ctx.lineWidth = 2;
-        for (let a = 0; a < 8; a++) {
-          const ang = (a / 8) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.moveTo(fx, fy);
-          ctx.lineTo(fx + Math.cos(ang) * 18, fy + Math.sin(ang) * 18);
-          ctx.stroke();
+    }
+
+    // ---- project + shade + collect draw commands ----
+    // A draw command: [sx0,sy0,sx1,sy1,sx2,sy2, fillStyle, depth, layer]
+    const cmds = [];
+    const lightF = 0.55 + 0.45 * light; // global daylight factor
+    function emit(tris, layer) {
+      for (const tri of tris) {
+        let shade;
+        if (tri.length > 12) {
+          // Precomputed static tri: normal + sun shade are appended.
+          shade = tri[15];
+        } else {
+          // Dynamic tri: compute the face normal (world space) for flat shading.
+          const ax = tri[3] - tri[0], ay = tri[4] - tri[1], az = tri[5] - tri[2];
+          const bx = tri[6] - tri[0], by = tri[7] - tri[1], bz = tri[8] - tri[2];
+          let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+          const nl = Math.hypot(nx, ny, nz);
+          if (nl < 1e-9) continue;
+          nx /= nl; ny /= nl; nz /= nl;
+          if (ny < -0.9) ny = -ny;
+          shade = 0.5 + 0.5 * Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
         }
+        const f = shade * lightF * (dusk ? 1.06 : 1);
+        // Warm dusk shift: boost red, mute blue.
+        const wr = dusk ? 1.09 : 1, wb = dusk ? 0.9 : 1;
+        const fill = `rgb(${Math.min(255, Math.round(tri[9] * f * wr))},${Math.min(255, Math.round(tri[10] * f))},${Math.min(255, Math.round(tri[11] * f * wb))})`;
+        const p0 = toCam(cam, [tri[0], tri[1], tri[2]]);
+        const p1 = toCam(cam, [tri[3], tri[4], tri[5]]);
+        const p2 = toCam(cam, [tri[6], tri[7], tri[8]]);
+        // Clip whenever any vertex is behind the near plane (a big ground
+        // quad straddles it); otherwise project directly.
+        if (p0[2] < NEAR || p1[2] < NEAR || p2[2] < NEAR) {
+          const clipped = clipTri(p0, p1, p2);
+          for (const ct of clipped) {
+            const s0 = project(cam, ct[0]), s1 = project(cam, ct[1]), s2 = project(cam, ct[2]);
+            if (!s0 || !s1 || !s2) continue;
+            const area = Math.abs((s1[0] - s0[0]) * (s2[1] - s0[1]) - (s2[0] - s0[0]) * (s1[1] - s0[1])) / 2;
+            if (area < 2) continue;
+            cmds.push([s0[0], s0[1], s1[0], s1[1], s2[0], s2[1], fill, (ct[0][2] + ct[1][2] + ct[2][2]) / 3, layer]);
+          }
+          continue;
+        }
+        const depth = (p0[2] + p1[2] + p2[2]) / 3;
+        const s0 = project(cam, p0), s1 = project(cam, p1), s2 = project(cam, p2);
+        if (!s0 || !s1 || !s2) continue;
+        // Skip sub-pixel triangles (far trees/houses): they cost a fill
+        // call but contribute nothing visible.
+        const area = Math.abs((s1[0] - s0[0]) * (s2[1] - s0[1]) - (s2[0] - s0[0]) * (s1[1] - s0[1])) / 2;
+        if (area < 2) continue;
+        cmds.push([s0[0], s0[1], s1[0], s1[1], s2[0], s2[1], fill, depth, layer]);
       }
     }
-    // Rush customers waiting at the warteg.
-    if (customers) {
-      for (const c of customers) {
-        drawPerson(c.x, c.y, c.shirt, null, { t });
-        // Order bubble.
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        ctx.arc(c.x + 16, c.y - 42, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#333';
-        ctx.stroke();
-        ctx.fillStyle = '#333';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(c.short || '?', c.x + 16, c.y - 38);
-        // Patience bar.
-        ctx.fillStyle = 'rgba(0,0,0,0.4)';
-        ctx.fillRect(c.x - 14, c.y - 32, 28, 4);
-        ctx.fillStyle = c.patience > 10 ? '#2ecc71' : '#e74c3c';
-        ctx.fillRect(c.x - 14, c.y - 32, Math.max(0, 28 * (c.patience / 30)), 4);
+    // Ground (layer 0), culled.
+    const groundVis = ground.filter(inView);
+    emit(groundVis, 0);
+    // Shadows (layer 1): dark footprint quads just above the ground.
+    ctx.save();
+    const shadowCmds = [];
+    for (const s of [...shadows, ...dynShadows]) {
+      if (s.x + s.w / 2 < minX || s.x - s.w / 2 > maxX || s.z + s.d / 2 < minZ || s.z - s.d / 2 > maxZ) continue;
+      const y = 0.4;
+      const a = [s.x - s.w / 2, y, s.z - s.d / 2], b = [s.x + s.w / 2, y, s.z - s.d / 2];
+      const c = [s.x + s.w / 2, y, s.z + s.d / 2], d = [s.x - s.w / 2, y, s.z + s.d / 2];
+      const p0 = toCam(cam, a), p1 = toCam(cam, b), p2 = toCam(cam, c), p3 = toCam(cam, d);
+      const depth = (p0[2] + p1[2] + p2[2] + p3[2]) / 4;
+      const s0 = project(cam, p0), s1 = project(cam, p1), s2 = project(cam, p2), s3 = project(cam, p3);
+      if (!s0 || !s1 || !s2 || !s3) continue;
+      shadowCmds.push([s0[0], s0[1], s1[0], s1[1], s2[0], s2[1], depth]);
+      shadowCmds.push([s0[0], s0[1], s2[0], s2[1], s3[0], s3[1], depth]);
+    }
+    // Objects (layer 2), culled.
+    const objVis = objects.filter(inView);
+    emit(objVis, 2);
+    emit(dyn, 2);
+    // Sort: ground first, then shadows, then objects; farthest first within a layer.
+    cmds.sort((a, b) => (a[8] - b[8]) || (b[7] - a[7]));
+    // Perf probe hook (read by tools/fps-probe.mjs).
+    window.__wartegFps = window.__wartegFps || {};
+    window.__wartegFps.cmds = cmds.length;
+    window.__wartegFps.groundVis = groundVis.length;
+    window.__wartegFps.objVis = objVis.length;
+
+    // ---- paint ----
+    ctx.clearRect(0, 0, W, H);
+    // Sky: a soft warm gradient above the horizon (behind everything).
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    if (night) { sky.addColorStop(0, '#0d1530'); sky.addColorStop(1, '#1c2a4a'); }
+    else if (dusk) { sky.addColorStop(0, '#f7b267'); sky.addColorStop(1, '#f4845f'); }
+    else { sky.addColorStop(0, '#aee2ff'); sky.addColorStop(1, '#e8f7ff'); }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    for (const c of cmds) {
+      ctx.fillStyle = c[6];
+      ctx.beginPath();
+      ctx.moveTo(c[0], c[1]);
+      ctx.lineTo(c[2], c[3]);
+      ctx.lineTo(c[4], c[5]);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Shadows (translucent dark).
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = '#1a2a12';
+    for (const s of shadowCmds) {
+      ctx.beginPath();
+      ctx.moveTo(s[0], s[1]);
+      ctx.lineTo(s[2], s[3]);
+      ctx.lineTo(s[4], s[5]);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // ---- screen-space: signs, names, bubbles, toasts ----
+    // Signs: bilingual text on the physical sign boards.
+    for (const s of signs) {
+      const p = project(cam, toCam(cam, [s.x, s.y, s.z]));
+      if (!p) continue;
+      const [sx, sy] = p;
+      if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue;
+      // Projected board width -> font size that fits.
+      const pl = project(cam, toCam(cam, [s.x - s.halfW, s.y, s.z]));
+      const pr = project(cam, toCam(cam, [s.x + s.halfW, s.y, s.z]));
+      let fs = 15;
+      if (pl && pr) {
+        const pw = Math.abs(pr[0] - pl[0]);
+        fs = Math.max(9, Math.min(22, (pw * 0.82) / (s.label.length * 0.62)));
       }
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${fs}px sans-serif`;
+      const wLabel = ctx.measureText(s.label).width;
+      ctx.font = `${Math.max(8, fs * 0.62)}px sans-serif`;
+      const wEn = ctx.measureText(s.labelEn || '').width;
+      const bw = Math.max(wLabel, wEn) + 14;
+      const bh = fs + Math.max(8, fs * 0.62) + 12;
+      ctx.fillStyle = '#fff8e7';
+      ctx.strokeStyle = '#6b4a2f';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.rect(sx - bw / 2, sy - bh / 2, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#333';
+      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.fillText(s.label, sx, sy - bh / 2 + fs + 2);
+      ctx.fillStyle = '#666';
+      ctx.font = `${Math.max(8, fs * 0.62)}px sans-serif`;
+      ctx.fillText(s.labelEn || '', sx, sy + bh / 2 - 4);
+      ctx.restore();
     }
-    // Neighbours.
-    for (const n of neighbours) {
-      drawPerson(n.tx * TILE + 16, n.ty * TILE + 16, n.shirt, n.name, { scarf: n.id === 'tini' ? '#c0392b' : '#3a2a1a', t });
+    // Name labels.
+    ctx.save();
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    for (const n of nameSpots) {
+      const p = project(cam, toCam(cam, [n.x, n.y, n.z]));
+      if (!p) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillText(n.name, p[0] + 1, p[1] + 1);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(n.name, p[0], p[1]);
     }
-    // Player Sari.
-    drawPerson(player.x, player.y, '#e84393', 'Sari', {
-      scarf: '#e84393', moving: player.moving, t, bike: state.onBike,
-    });
-    // Toasts (floating world text).
+    ctx.restore();
+    // Order bubbles + patience bars.
+    for (const b of bubbleSpots) {
+      const p = project(cam, toCam(cam, [b.x, b.y, b.z]));
+      if (!p) continue;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#333';
+      ctx.stroke();
+      ctx.fillStyle = '#333';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.short, p[0], p[1] + 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(p[0] - 14, p[1] + 16, 28, 4);
+      ctx.fillStyle = b.patience > 10 ? '#2ecc71' : '#e74c3c';
+      ctx.fillRect(p[0] - 14, p[1] + 16, Math.max(0, 28 * (b.patience / 30)), 4);
+    }
+    // Toasts (floating world text above the player).
+    ctx.save();
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     for (const toast of toasts || []) {
+      const p = project(cam, toCam(cam, [player.x, 70 + toast.age * 6, player.y]));
+      if (!p) continue;
       ctx.globalAlpha = Math.max(0, 1 - toast.age / 2.5);
       ctx.fillStyle = '#fff';
-      ctx.fillText(toast.text, player.x, player.y - 58 - toast.age * 12);
-      ctx.globalAlpha = 1;
+      ctx.fillText(toast.text, p[0], p[1]);
     }
     ctx.restore();
+    ctx.globalAlpha = 1;
 
+    // Night glow on lamps.
+    if (night) {
+      for (const g of glow) {
+        const p = project(cam, toCam(cam, [g.x, g.y, g.z]));
+        if (!p) continue;
+        const r = 26 * light + 8;
+        const grad = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
+        grad.addColorStop(0, 'rgba(255, 215, 106, 0.85)');
+        grad.addColorStop(1, 'rgba(255, 215, 106, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     // Day/night tint.
-    const light = daylight(state.clock);
     if (light < 0.95) {
       ctx.fillStyle = `rgba(10, 16, 48, ${(0.95 - light) * 0.45})`;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, W, H);
     }
-    // Warm dusk tint.
-    if (hourOf(state.clock) >= 17 && hourOf(state.clock) < 19.5) {
-      ctx.fillStyle = 'rgba(255, 140, 60, 0.08)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (dusk) {
+      ctx.fillStyle = 'rgba(255, 140, 60, 0.16)';
+      ctx.fillRect(0, 0, W, H);
     }
     drawMinimap(world, view);
     drawFishingBar(fishing);
   }
 
-  return { draw, resize, cameraFor };
+  return { draw, resize, cameraFor, pickGround };
+}
+
+// Place the motorbike mesh at (x, z), facing rotY (0 = east, PI = west).
+function placeBike(tris, x, z, rotY) {
+  const c = Math.cos(rotY), sn = Math.sin(rotY);
+  for (const t of BIKE_TRIS) {
+    const p = [];
+    for (let i = 0; i < 3; i++) {
+      const lx = t[i * 3], ly = t[i * 3 + 1], lz = t[i * 3 + 2];
+      p.push([lx * c + lz * sn + x, ly, -lx * sn + lz * c + z]);
+    }
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]]);
+  }
 }

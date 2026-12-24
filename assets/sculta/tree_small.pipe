@@ -1,0 +1,5 @@
+# Pohon kecil (small tree) — single round canopy + box trunk.
+# Base at z=0.
+trunk = box(8, 8, 18) | mat("trunk", color=(0.42, 0.29, 0.18)) | move(0, 0, 9)
+blob1 = icosphere(21, 0) | mat("leaf", color=(0.31, 0.54, 0.24)) | move(0, 0, 33)
+tree_small = trunk | add(blob1)

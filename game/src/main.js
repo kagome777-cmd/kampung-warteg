@@ -119,7 +119,7 @@ function updateHUD() {
   hud.quests.textContent = active.length ? `Misi: ${active.join(' • ')}` : 'Misi: —';
   hud.hint.textContent = contextHint();
   if (G.rush) {
-    hud.rush.textContent = `🍜 RUSH ${Math.ceil(G.rush.left)} dtk • tersaji ${G.rush.served} • Rp${G.rush.earned.toLocaleString('id-ID')}`;
+    hud.rush.textContent = `RUSH ${Math.ceil(G.rush.left)} dtk • tersaji ${G.rush.served} • Rp${G.rush.earned.toLocaleString('id-ID')}`;
     hud.rush.style.display = 'block';
   } else {
     hud.rush.style.display = 'none';
@@ -411,7 +411,7 @@ function startRushNow() {
     patience: c.patience,
   }));
   audio.bell();
-  toast('🍜 RUSH MAKAN SIANG! Sajikan pesanan pelanggan!');
+  toast('RUSH MAKAN SIANG! Sajikan pesanan pelanggan!');
   announce('Rush makan siang dimulai. Sajikan pesanan pelanggan.');
 }
 
@@ -591,19 +591,21 @@ function handleActions() {
     }
   }
   if (click && G.rush && !G.panel) {
-    // Click a customer bubble to serve their order.
-    const rect = canvas.getBoundingClientRect();
-    const cam = renderer.cameraFor(world.player);
-    const wx = click.x + cam.x;
-    const wy = click.y + cam.y;
-    for (const c of G.customers) {
-      if (Math.hypot(wx - c.x, wy - (c.y - 30)) < 26) {
-        const want = G.rush.customers.find((x) => !x.served && recipeById(x.recipeId).name.split(' ')[0].slice(0, 4) === c.short);
+    // Click a customer bubble to serve their order. In 3D the click is
+    // raycast to the ground; the nearest customer within 60 units (which
+    // covers both the body and the order bubble above it) is served.
+    const g = renderer.pickGround ? renderer.pickGround(click.x, click.y, world.player) : null;
+    if (g) {
+      let best = null, bestD = 60;
+      for (const c of G.customers) {
+        const d = Math.hypot(g.x - c.x, g.y - c.y);
+        if (d < bestD) { best = c; bestD = d; }
+      }
+      if (best) {
+        const want = G.rush.customers.find((x) => !x.served && recipeById(x.recipeId).name.split(' ')[0].slice(0, 4) === best.short);
         if (want) serveOne(want.recipeId);
-        break;
       }
     }
-    void rect;
   }
   if (G.screen === SCREEN_TITLE) {
     if (actions & ACTION_CONFIRM) startNewGame(false);
@@ -758,7 +760,9 @@ function runGame() {
     if (saveTimer % 600 === 0 && G.screen === SCREEN_PLAY) saveGame(world.state, world.player);
     // Keep the cook panel live while it is open: stove timers count down and
     // finished dishes become servable without closing and reopening it.
-    if (saveTimer % 30 === 0 && G.panel === 'cook') renderCook();
+    // Every 10 frames (not 30) so the panel stays responsive at the lower
+    // frame rate of the software 3D renderer.
+    if (saveTimer % 10 === 0 && G.panel === 'cook') renderCook();
     updateHUD();
     renderer.draw(
       { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing },

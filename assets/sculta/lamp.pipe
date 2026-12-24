@@ -1,0 +1,6 @@
+# Lampu jalan (street lamp) — post + glowing head.
+# Base at z=0.
+post = cyl(3, 56, 8, axis=z) | mat("dark", color=(0.20, 0.20, 0.22)) | move(0, 0, 28)
+head = box(12, 12, 8) | mat("lamp", color=(1.0, 0.84, 0.42)) | move(0, 0, 58)
+cap = cone(9, 2, 8, 8) | mat("dark", color=(0.20, 0.20, 0.22)) | move(0, 0, 66)
+lamp = post | add(head) | add(cap)

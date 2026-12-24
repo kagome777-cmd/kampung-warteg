@@ -1,0 +1,16 @@
+# Bengkel (workshop) — OPEN-AIR garage. No big roof over the working area:
+# Dimas and Mbak Sari stand in the open and must stay visible to a south
+# camera. Back wall + workbench + tyre at the north, small awning over the
+# bench only, sign on the back wall.
+# Base at z=0, front (south) = -Y. Sign local centre: (0, 83, 70).
+backwall = box(280, 10, 85) | mat("cream", color=(0.96, 0.90, 0.78)) | move(0, 88, 42.5)
+# Workbench against the back wall + a toolbox.
+bench = box(90, 28, 14) | mat("wood", color=(0.42, 0.29, 0.18)) | move(-50, 70, 7)
+toolbox = box(30, 20, 16) | mat("red", color=(0.85, 0.25, 0.20)) | move(-50, 70, 22)
+# Small awning over the workbench only.
+awn = box(110, 44, 4) | mat("roofblue", color=(0.17, 0.24, 0.44)) | rot(12, 0, 0) | move(-50, 66, 62)
+# A spare tyre leaning on the back wall.
+tyre = torus(14, 5, segs=12, rings=8) | mat("dark", color=(0.13, 0.13, 0.16)) | move(80, 80, 16)
+# Sign board on the back wall's south face, high.
+sign = box(140, 6, 40) | mat("sign", color=(1.0, 0.97, 0.91)) | move(0, 83, 70)
+workshop = backwall | add(bench) | add(toolbox) | add(awn) | add(tyre) | add(sign)
