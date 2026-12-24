@@ -8,7 +8,7 @@
 // and sets window.__shotReady for a screenshot.
 import {
   TILE, MAP_W, MAP_H, DAY_SECONDS, RUSH_START_HOUR, WALK_SPEED, BIKE_SPEED,
-  DISTRICTS, RIVER, INGREDIENTS, RECIPES, UPGRADES, ENDINGS, FESTIVAL_REP_GOOD,
+  DISTRICTS, RIVER, INGREDIENTS, RECIPES, QUESTS, UPGRADES, ENDINGS, FESTIVAL_REP_GOOD,
   NEIGHBOURS,
 } from './config.js';
 import { createRandom } from './random.js';
@@ -78,7 +78,7 @@ function announce(message) {
 const $ = (id) => document.getElementById(id);
 const hud = {
   coins: $('hudCoins'), rep: $('hudRep'), day: $('hudDay'), clock: $('hudClock'),
-  quests: $('hudQuests'), hint: $('hudHint'), rush: $('hudRush'),
+  quests: $('hudQuests'), hint: $('hudHint'), rush: $('hudRush'), stats: $('hudStats'),
 };
 const panels = {
   title: $('panelTitle'), dialogue: $('panelDialogue'), shop: $('panelShop'),
@@ -109,6 +109,9 @@ function updateHUD() {
   hud.rep.textContent = `★ ${st.rep}`;
   hud.day.textContent = `Hari ${st.day}/3`;
   hud.clock.textContent = clockText(st.clock);
+  // Depth counts, computed from the real data so the HUD always tells the
+  // truth: how many recipes, quests and endings this world holds.
+  hud.stats.textContent = `${RECIPES.length} Resep • ${QUESTS.length} Misi • ${Object.keys(ENDINGS).length} Akhir`;
   const active = st.questsActive.slice(0, 2).map((id) => {
     const q = questById(id);
     return q ? `${q.title} ${questProgressText(q, G.progress, st)}` : '';
@@ -187,6 +190,7 @@ function openDialogue(n) {
   G.nearNeighbour = n;
   $('dlgName').textContent = `${n.name} — ${n.role}${n.roleEn ? ` / ${n.roleEn}` : ''}`;
   $('dlgText').textContent = n.line;
+  $('dlgSub').textContent = n.lineEn || '';
   const q = availableQuests(world.state).find((qq) => qq.giver === n.id);
   const qBtn = $('dlgQuest');
   if (q) {
@@ -277,6 +281,13 @@ function renderCook() {
     ? `Di kompor (${G.cooking.jobs.length}/${slots}): ` + G.cooking.jobs.map((j) => `${recipeById(j.recipeId).name} ${Math.ceil(j.left)} dtk`).join(' • ')
     : `Kompor kosong (${slots} tungku).`;
   list.appendChild(jobsEl);
+  // Recipe-book count, from the real data: how many recipes exist and how
+  // many reputation has unlocked so far.
+  const countEl = document.createElement('div');
+  countEl.className = 'jobs';
+  const unlocked = RECIPES.filter((r) => st.rep >= r.unlockRep).length;
+  countEl.textContent = `Buku resep: ${RECIPES.length} resep • ${unlocked} terbuka (★${st.rep}) — masak untuk membuka sisanya.`;
+  list.appendChild(countEl);
   // Waiting rush customers.
   if (G.rush) {
     const rc = document.createElement('div');
@@ -322,6 +333,12 @@ function renderQuests() {
   const st = world.state;
   const list = $('questList');
   list.innerHTML = '';
+  // Header count, from the real data: total quests and the two endings that
+  // wait at the day-3 festival.
+  const headEl = document.createElement('div');
+  headEl.className = 'jobs';
+  headEl.textContent = `${QUESTS.length} misi total • ${st.questsDone.length} selesai • ${Object.keys(ENDINGS).length} akhir cerita menanti di festival hari ke-3.`;
+  list.appendChild(headEl);
   for (const id of st.questsActive) {
     const q = questById(id);
     if (!q) continue;
@@ -705,7 +722,6 @@ function runShot(name) {
   if (name === 'title') panels.title.classList.add('open');
   else panels.title.classList.remove('open');
   if (name === 'market') showPanel('shop');
-  if (name === 'rush') showPanel('cook');
   if (name === 'ronda-night') {
     const n = G.neighbours.find((x) => x.id === 'sobri');
     if (n) openDialogue(n);

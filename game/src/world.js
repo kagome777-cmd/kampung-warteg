@@ -66,13 +66,36 @@ export function buildMap(seed) {
     for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) tiles[(y + dy) * MAP_W + x + dx] = T_WALL;
   }
   // Trees on grass.
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 150; i++) {
     const x = intBetween(rnd, 1, MAP_W - 2);
     const y = intBetween(rnd, 1, MAP_H - 2);
     if (tiles[y * MAP_W + x] !== T_GRASS) continue;
     trees.push({ x, y, big: rnd() < 0.25 });
   }
-  return { tiles, trees, houses };
+  // Decorations (visual only — no tiles change, no collision): flower beds,
+  // vegetable gardens, benches, lamps, ponds, haystacks, chicken coops.
+  // Each sits on a 2x2 block of plain grass, clear of roads, river and
+  // districts, so the kampung reads as lived-in from any camera angle.
+  const decor = [];
+  const decorKinds = ['flowers', 'garden', 'bench', 'lamp', 'pond', 'hay', 'coop'];
+  for (let i = 0; i < 90; i++) {
+    const x = intBetween(rnd, 2, MAP_W - 4);
+    const y = intBetween(rnd, 2, MAP_H - 4);
+    let clear = true;
+    for (let dy = 0; dy < 2 && clear; dy++) {
+      for (let dx = 0; dx < 2 && clear; dx++) {
+        if (tiles[(y + dy) * MAP_W + x + dx] !== T_GRASS) clear = false;
+        if (districtAt(x + dx, y + dy)) clear = false;
+      }
+    }
+    if (!clear) continue;
+    for (const h of houses) {
+      if (x >= h.x - 2 && x <= h.x + h.w + 1 && y >= h.y - 2 && y <= h.y + h.h + 1) { clear = false; break; }
+    }
+    if (!clear) continue;
+    decor.push({ kind: decorKinds[i % decorKinds.length], x, y });
+  }
+  return { tiles, trees, houses, decor };
 }
 
 export function tileAt(map, tx, ty) {

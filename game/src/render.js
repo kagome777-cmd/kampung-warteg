@@ -266,15 +266,24 @@ export function createRenderer(canvas) {
           ctx.lineTo(x * TILE + 28, y * TILE + 16 + wob);
           ctx.stroke();
         }
-        if (tile === T_GRASS && (x * 7 + y * 13) % 11 === 0) {
-          ctx.fillStyle = 'rgba(0,0,0,0.08)';
-          ctx.fillRect(x * TILE + 8, y * TILE + 10, 4, 4);
-        }
-        // Wildflower tufts: deterministic specks so the grass is not flat.
+        // Wildflowers: small but clearly flowers — a stem, five petals and a
+        // yellow heart — so the grass reads as planted, never as static.
         if (tile === T_GRASS && (x * 5 + y * 11) % 17 === 0) {
-          ctx.fillStyle = (x + y) % 3 === 0 ? '#e84393' : (x + y) % 3 === 1 ? '#f1c40f' : '#ffffff';
-          ctx.fillRect(x * TILE + 20, y * TILE + 22, 3, 3);
-          ctx.fillRect(x * TILE + 24, y * TILE + 18, 3, 3);
+          const fx = x * TILE + 16;
+          const fy = y * TILE + 16;
+          const petal = ['#e84393', '#f1c40f', '#ffffff', '#e67e22'][(x + y) % 4];
+          ctx.fillStyle = '#2e7d32';
+          ctx.fillRect(fx - 1, fy - 2, 2, 8);
+          ctx.fillStyle = petal;
+          for (const [ox, oy] of [[-4, -4], [4, -4], [0, -8], [-5, 1], [5, 1]]) {
+            ctx.beginPath();
+            ctx.arc(fx + ox, fy + oy, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#f1c40f';
+          ctx.beginPath();
+          ctx.arc(fx, fy - 3, 2.5, 0, Math.PI * 2);
+          ctx.fill();
         }
         if (tile === T_ROAD) {
           ctx.fillStyle = 'rgba(255,255,255,0.18)';
@@ -306,6 +315,111 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(cx, cy - 2, tr.big ? 15 : 11, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Kampung decorations (visual only): flower beds, vegetable gardens,
+    // benches, lamps, ponds, haystacks, chicken coops.
+    for (const d of map.decor || []) {
+      const dx = d.x * TILE;
+      const dy = d.y * TILE;
+      if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 - 2 || d.y > y1 + 2) continue;
+      if (d.kind === 'flowers') {
+        ctx.fillStyle = '#7a5230';
+        ctx.fillRect(dx + 4, dy + 6, 56, 44);
+        const cols = ['#e84393', '#f1c40f', '#ffffff', '#e67e22', '#9b59b6'];
+        for (let i = 0; i < 10; i++) {
+          const fx = dx + 12 + (i % 5) * 10;
+          const fy = dy + 14 + Math.floor(i / 5) * 18;
+          ctx.fillStyle = cols[(i + d.x + d.y) % 5];
+          ctx.beginPath();
+          ctx.arc(fx, fy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f1c40f';
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (d.kind === 'garden') {
+        ctx.fillStyle = '#6b4a2f';
+        ctx.fillRect(dx + 4, dy + 8, 88, 44);
+        for (let r = 0; r < 3; r++) {
+          ctx.fillStyle = r % 2 ? '#4e8a3e' : '#6fbf4a';
+          for (let c = 0; c < 7; c++) {
+            ctx.beginPath();
+            ctx.arc(dx + 14 + c * 11, dy + 18 + r * 13, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (d.kind === 'bench') {
+        ctx.fillStyle = '#8a6d4b';
+        ctx.fillRect(dx + 6, dy + 22, 52, 6);
+        ctx.fillRect(dx + 6, dy + 10, 52, 5);
+        ctx.fillStyle = '#6b4a2f';
+        ctx.fillRect(dx + 10, dy + 28, 5, 10);
+        ctx.fillRect(dx + 48, dy + 28, 5, 10);
+      } else if (d.kind === 'lamp') {
+        ctx.fillStyle = '#333';
+        ctx.fillRect(dx + 28, dy + 6, 4, 40);
+        ctx.fillStyle = '#ffd76a';
+        ctx.beginPath();
+        ctx.arc(dx + 30, dy + 6, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 215, 106, 0.25)';
+        ctx.beginPath();
+        ctx.arc(dx + 30, dy + 6, 16, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'pond') {
+        ctx.fillStyle = '#4f8fb5';
+        ctx.beginPath();
+        ctx.ellipse(dx + 32, dy + 28, 28, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(dx + 32, dy + 28, 20, 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#2e7d32';
+        ctx.beginPath();
+        ctx.moveTo(dx + 8, dy + 44);
+        ctx.lineTo(dx + 6, dy + 30);
+        ctx.moveTo(dx + 56, dy + 44);
+        ctx.lineTo(dx + 58, dy + 30);
+        ctx.stroke();
+      } else if (d.kind === 'hay') {
+        ctx.fillStyle = '#d9a441';
+        ctx.beginPath();
+        ctx.moveTo(dx + 32, dy + 4);
+        ctx.lineTo(dx + 54, dy + 44);
+        ctx.lineTo(dx + 10, dy + 44);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#a87c2a';
+        ctx.beginPath();
+        ctx.moveTo(dx + 32, dy + 12);
+        ctx.lineTo(dx + 20, dy + 40);
+        ctx.moveTo(dx + 32, dy + 12);
+        ctx.lineTo(dx + 44, dy + 40);
+        ctx.stroke();
+      } else if (d.kind === 'coop') {
+        ctx.fillStyle = '#8a6d4b';
+        ctx.fillRect(dx + 8, dy + 20, 48, 30);
+        ctx.fillStyle = '#b03a2e';
+        ctx.beginPath();
+        ctx.moveTo(dx + 4, dy + 22);
+        ctx.lineTo(dx + 32, dy + 4);
+        ctx.lineTo(dx + 60, dy + 22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(dx + 16, dy + 54, 5, 0, Math.PI * 2);
+        ctx.arc(dx + 48, dy + 56, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e74c3c';
+        ctx.beginPath();
+        ctx.arc(dx + 16, dy + 48, 2, 0, Math.PI * 2);
+        ctx.arc(dx + 48, dy + 50, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     // District buildings.
     for (const d of DISTRICTS) drawBuilding(d, t);

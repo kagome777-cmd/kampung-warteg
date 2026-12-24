@@ -80,7 +80,9 @@ export function stageShot(name, G) {
       short: recipeById(c.recipeId).name.split(' ')[0].slice(0, 4),
       patience: c.patience,
     }));
-    G.panel = 'cook';
+    // No panel: the cover shows the living warteg — customers with their
+    // order bubbles, Sari among them, the rush banner in the HUD.
+    G.panel = null;
     return { screen: SCREEN_PLAY };
   }
   if (name === 'map') {
