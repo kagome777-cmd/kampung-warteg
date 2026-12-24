@@ -13,7 +13,9 @@
 // The game: Sari inherits Bu Tini's warteg and must keep it alive against the
 // minimarket — 7 districts, 12 quests, 18 recipes, 9 neighbours, 3 days,
 // 2 endings, a motorbike, a minimap, upgrades, a save system, a fishing
-// mini-game and a day-3 festival. All art and sound are procedural.
+// mini-game and a day-3 festival. Art is one locked 16px pixel style: pack
+// sprites (Farm RPG, Legacy/TinyRPG CC0, Cainos) + new same-style art for
+// the kampung buildings (see ASSETS.md); sound is synthesized with WebAudio.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';

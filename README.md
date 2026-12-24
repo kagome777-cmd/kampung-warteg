@@ -50,6 +50,14 @@ in a desktop browser, or `node serve.ts` and visit http://localhost:8080.
 
 ## Originality
 
-Every name, character, line of dialogue, recipe and pixel of art is original,
-drawn procedurally in code for this game. No assets are copied from any existing
-game. Sound is synthesized with WebAudio; there are no audio files.
+Every name, character, line of dialogue and recipe is original. The pixel art
+is one locked 16px top-down style: characters, houses, trees, crops, tiles
+and props come from the Farm RPG (Maeve), Legacy Collection / TinyRPG
+(Ansimuz, CC0) and Pixel Art Top Down Basic (Cainos) packs in the Kantor AI
+Aset folder — used as part of this game only, never redistributed as a pack —
+and the kampung-specific buildings (warteg, mosque, market stalls, ronda
+post, bengkel, bridge, motorbike, fish) were drawn new in the same 16px
+style and palette. Full attribution and licences: `ASSETS.md` and
+`game/assets/pixel/manifest.json`. Tiny Swords was excluded (medieval theme,
+64px grid, no-redistribution). Sound is synthesized with WebAudio; there are
+no audio files.

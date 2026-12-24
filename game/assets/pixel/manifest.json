@@ -1,0 +1,71 @@
+{
+  "style_lock": "16px grid top-down pixel art; 1 art px = 1 buffer px = 2 screen px; TILE=32 world px = 16 buffer px",
+  "packs": {
+    "farm-rpg": {
+      "name": "Farm RPG FREE 16x16 - Tiny Asset Pack",
+      "author": "Maeve (maevedevs.itch.io/farm-rpg)",
+      "license": "Free for commercial and non-commercial use; modify OK; no resale/redistribution as a standalone pack; no crypto/NFT; no AI training.",
+      "files": [
+        "chars/sari.png (base Walk/Idle)",
+        "house_farm1.png",
+        "house_farm2.png",
+        "tree_big.png",
+        "tree_med.png",
+        "tree_bush.png",
+        "tree_sprout.png",
+        "crops/*",
+        "tiles.png (grass tiles)"
+      ]
+    },
+    "legacy": {
+      "name": "Legacy Collection / TinyRPG (Ansimuz / Luis Zuno)",
+      "author": "Luis Zuno (Ansimuz)",
+      "license": "CC0 (public-license.pdf) \u2014 no restrictions, no attribution required.",
+      "files": [
+        "chars/tini,sobri,dimas,wulan,raka,riki,karso,bram,sari2,cust1-5.png (base Guy/PirateGirl/Blond_kid)",
+        "house_town.png"
+      ]
+    },
+    "cainos": {
+      "name": "Pixel Art Top Down - Basic v1.2.3 (Cainos)",
+      "author": "Cainos (Unity Asset Store)",
+      "license": "Unity Asset Store EULA \u2014 use in games (incl. commercial) OK; do not redistribute raw asset files as a standalone pack.",
+      "files": [
+        "tiles.png (grass/paver/floor)",
+        "props/chest,barrel,pot,vase,sign_east,sign_west,door_arch,door_x,rock*.png",
+        "tree_cainos_bush.png",
+        "tree_cainos_small.png"
+      ]
+    },
+    "tiny-swords": {
+      "name": "Tiny Swords (Free Pack) / Update 010 (Pixel Frog)",
+      "author": "Pixel Frog",
+      "license": "EXCLUDED \u2014 medieval theme, 64px grid, no-redistribution. Not used in this game."
+    }
+  },
+  "new_art_in_pack_style": [
+    "buildings/warteg.png (Farm house + awning + counter)",
+    "buildings/mosque.png (hall + dome + minaret)",
+    "buildings/stall_sayur.png",
+    "buildings/stall_buah.png",
+    "buildings/stall_ikan.png",
+    "buildings/stall_bumbu.png",
+    "buildings/ronda.png",
+    "buildings/bengkel.png (Farm house2 + barrel + chest)",
+    "buildings/bridge.png",
+    "motorbike.png",
+    "fish.png",
+    "house_small0-3.png",
+    "tiles.png (plank + dirt tiles)"
+  ],
+  "note": "Kampung-specific buildings (warteg, mosque, market stalls, ronda post, bengkel, bridge, motorbike, fish) do not exist in any pack. They were drawn new in the same 16px grid + pack palette so the style stays cohesive. Headgear (hijab/peci/cap/straw hat) is achieved by recoloring the base characters hair region, not by new overlay art. All pack assets are used as part of this game only, not redistributed as a standalone asset pack.",
+  "tiles": {
+    "grass": 0,
+    "grass_spk": 1,
+    "grass_flw": 2,
+    "paver": 3,
+    "floor": 4,
+    "plank": 5,
+    "dirt": 6
+  }
+}

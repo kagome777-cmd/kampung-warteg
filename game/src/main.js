@@ -119,7 +119,7 @@ function updateHUD() {
   hud.quests.textContent = active.length ? `Misi: ${active.join(' • ')}` : 'Misi: —';
   hud.hint.textContent = contextHint();
   if (G.rush) {
-    hud.rush.textContent = `🍜 RUSH ${Math.ceil(G.rush.left)} dtk • tersaji ${G.rush.served} • Rp${G.rush.earned.toLocaleString('id-ID')}`;
+    hud.rush.textContent = `RUSH ${Math.ceil(G.rush.left)} dtk • tersaji ${G.rush.served} • Rp${G.rush.earned.toLocaleString('id-ID')}`;
     hud.rush.style.display = 'block';
   } else {
     hud.rush.style.display = 'none';
@@ -302,7 +302,7 @@ function renderCook() {
     const row = document.createElement('div');
     row.className = 'row';
     const needs = Object.entries(r.needs).map(([ing, n]) => `${INGREDIENTS[ing].name} x${n}`).join(', ');
-    row.innerHTML = `<span><b>${r.name}</b>${locked ? ` 🔒 butuh ★${r.unlockRep}` : ''}<br><small>${needs} • ${r.time} dtk • jual Rp${r.sell.toLocaleString('id-ID')} • stok ${have}</small></span>`;
+    row.innerHTML = `<span><b>${r.name}</b>${locked ? ` [terkunci] butuh ★${r.unlockRep}` : ''}<br><small>${needs} • ${r.time} dtk • jual Rp${r.sell.toLocaleString('id-ID')} • stok ${have}</small></span>`;
     const cookBtn = document.createElement('button');
     cookBtn.textContent = 'Masak';
     cookBtn.disabled = locked || G.cooking.jobs.length >= slots || !canCook(st, r);
@@ -411,7 +411,7 @@ function startRushNow() {
     patience: c.patience,
   }));
   audio.bell();
-  toast('🍜 RUSH MAKAN SIANG! Sajikan pesanan pelanggan!');
+  toast('RUSH MAKAN SIANG! Sajikan pesanan pelanggan!');
   announce('Rush makan siang dimulai. Sajikan pesanan pelanggan.');
 }
 
@@ -541,7 +541,7 @@ function stepClock(dt) {
     st.festivalDone = true;
     G.festivalCrowd = true;
     audio.festival();
-    toast('🎪 FESTIVAL KAMPUNG dimulai di Lapangan Bola!');
+    toast('FESTIVAL KAMPUNG dimulai di Lapangan Bola!');
   }
   if (G.rush) {
     const res = stepRush(G.rush, st, dt, world.seed + st.day, (kind) => {
@@ -726,23 +726,29 @@ function runShot(name) {
     const n = G.neighbours.find((x) => x.id === 'sobri');
     if (n) openDialogue(n);
   }
-  let painted = 0;
-  function paint() {
-    updateHUD();
-    renderer.draw(
-      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing },
-      G.screen,
-      G.time,
-    );
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
+  // Sprites must be in before the first paint, or the screenshot would
+  // catch the fallback rects.
+  renderer.ready.then(() => {
+    let painted = 0;
+    function paint() {
+      updateHUD();
+      renderer.draw(
+        { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing },
+        G.screen,
+        G.time,
+      );
+      painted += 1;
+      if (painted < 2) requestAnimationFrame(paint);
+      else window.__shotReady = true;
+    }
+    requestAnimationFrame(paint);
+  });
 }
 
 function runGame() {
-  let last = performance.now();
+  // Sprites in before the loop starts, so the first frame already has art.
+  renderer.ready.then(() => {
+    let last = performance.now();
   let accumulator = 0;
   let saveTimer = 0;
   function frame(now) {
@@ -774,6 +780,7 @@ function runGame() {
   });
   announce('Kampung Warteg. Tekan Enter atau klik Mulai untuk bermain.');
   requestAnimationFrame(frame);
+  });
 }
 
 // Debug + test hooks (read-only state for the browser playtest).

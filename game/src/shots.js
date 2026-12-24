@@ -68,22 +68,22 @@ export function stageShot(name, G) {
     G.rush = startRush(7, st, 0);
     G.rush.left = 41;
     world.player.x = 10.5 * TILE;
-    world.player.y = 17.5 * TILE; // one tile lower than round 2 so Sari's
-    // name clears the WARTEG sign board (the sign sits at world y 460-496
-    // and Sari's name hangs 37px above her feet).
+    world.player.y = 19 * TILE; // pixel characters are 64 world px tall (vs
+    // 43 in the 2D version), so Sari stands a tile lower here: her head and
+    // name clear the WARTEG sign board (world y 496-532) instead of covering it.
     cooking.jobs = [
       { recipeId: 'soto-ayam', left: 4 },
       { recipeId: 'nasi-goreng', left: 2 },
     ];
-    // Row 1 queues above the sign; row 2 stands below it (y 17.5) with its
+    // Row 1 queues above the sign; row 2 stands below it (y 18.5) with its
     // bubbles clear of the sign board, and clear of Bu Tini at (8, 17) —
     // row 2 uses x 12 / 14.5 instead of the old 8.5 / 11. Row 1's x values
-    // keep every body clear of the WARTEG sign text (world x 315-357):
+    // keep every body clear of the WARTEG sign text (world x 292-404):
     // the old middle customer at x 11 stood on "TEG", so row 1 is now
     // x 8 / 12.5 / 14.5.
     G.customers = G.rush.customers.slice(0, 5).map((c, i) => ({
       x: [8, 12.5, 14.5, 12, 14.5][i] * TILE,
-      y: [14.5, 14.5, 14.5, 17.5, 17.5][i] * TILE,
+      y: [14.5, 14.5, 14.5, 18.5, 18.5][i] * TILE,
       shirt: ['#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085'][i],
       short: recipeById(c.recipeId).name.split(' ')[0].slice(0, 4),
       patience: c.patience,
