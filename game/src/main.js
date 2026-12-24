@@ -185,7 +185,7 @@ function contextHint() {
 // ---------- Dialogue / shop / cook panels ----------
 function openDialogue(n) {
   G.nearNeighbour = n;
-  $('dlgName').textContent = `${n.name} — ${n.role}`;
+  $('dlgName').textContent = `${n.name} — ${n.role}${n.roleEn ? ` / ${n.roleEn}` : ''}`;
   $('dlgText').textContent = n.line;
   const q = availableQuests(world.state).find((qq) => qq.giver === n.id);
   const qBtn = $('dlgQuest');
@@ -706,6 +706,10 @@ function runShot(name) {
   else panels.title.classList.remove('open');
   if (name === 'market') showPanel('shop');
   if (name === 'rush') showPanel('cook');
+  if (name === 'ronda-night') {
+    const n = G.neighbours.find((x) => x.id === 'sobri');
+    if (n) openDialogue(n);
+  }
   let painted = 0;
   function paint() {
     updateHUD();

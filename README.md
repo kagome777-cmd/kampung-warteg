@@ -1,4 +1,6 @@
-# KAMPUNG WARTEG — A Tiny Open World That Runs on Rice and Gossip
+# KAMPUNG WARTEG — 7 Districts, 12 Quests, 18 Recipes, 2 Endings
+
+*A tiny open world that runs on rice and gossip.*
 
 [![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/kagome777-cmd/kampung-warteg/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)

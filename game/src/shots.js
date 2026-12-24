@@ -1,5 +1,5 @@
-// Staged screenshot scenes behind ?shot=title|market|rush|festival. Each one
-// sets the real game state (day, clock, stock, quests, rush customers) and
+// Staged screenshot scenes behind ?shot=title|market|fish|rush|festival|map|motor-dusk|ronda-night.
+// Each one sets the real game state (day, clock, stock, quests, rush customers) and
 // places Sari where a real player would be, so the frame is what a genuine
 // game looks like at that moment — the same seed always gives the same frame.
 import { TILE, DISTRICTS } from './config.js';
@@ -81,6 +81,69 @@ export function stageShot(name, G) {
       patience: c.patience,
     }));
     G.panel = 'cook';
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'map') {
+    // Peta + rute: Sari on the bike at the football field, far from the warteg,
+    // so the minimap's dashed route line runs right across the map.
+    st.day = 2;
+    st.clock = 56; // 09:30, morning light
+    st.coins = 1800;
+    st.rep = 12;
+    st.inventory = { beras: 2, telur: 2, sayur: 2, sambal: 1, gula: 1 };
+    st.questsActive = ['q4'];
+    st.dishes = { 'tempe-orek': 1 };
+    st.upgrades = ['motor'];
+    st.hasBike = true;
+    st.onBike = true;
+    world.player.x = 40.5 * TILE;
+    world.player.y = 7.5 * TILE; // east side of the field, clear of Riki's label
+    world.player.dir = -1;
+    G.rush = null;
+    G.customers = [];
+    G.panel = null;
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'motor-dusk') {
+    // Motor di jembatan saat senja: Sari on the bike, on the bridge over the
+    // river at 19:00, warm dusk tint, no panel so the crossing reads.
+    st.day = 2;
+    st.clock = 208; // 19:00, dusk
+    st.coins = 2600;
+    st.rep = 20;
+    st.inventory = { beras: 3, telur: 2, sayur: 2, sambal: 2, lele: 1, gula: 1 };
+    st.questsActive = ['q5', 'q6'];
+    st.dishes = { 'nasi-goreng': 1 };
+    st.upgrades = ['motor'];
+    st.hasBike = true;
+    st.onBike = true;
+    world.player.x = 21.8 * TILE;
+    world.player.y = 31.5 * TILE; // west end of the bridge (tiles x 21-26, y 30-33), clear of the SUNGAI sign
+    world.player.dir = -1;
+    G.rush = null;
+    G.customers = [];
+    G.panel = null;
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'ronda-night') {
+    // Dialog di pos ronda malam: Sari at the ronda post at 20:00 with Pak RT
+    // Haji Sobri beside her; main.js opens the real dialogue panel for him.
+    st.day = 2;
+    st.clock = 224; // 20:00, night
+    st.coins = 2100;
+    st.rep = 16;
+    st.inventory = { beras: 2, telur: 2, sayur: 1, sambal: 1, gula: 1 };
+    st.questsActive = ['q3']; // Antar ke Pos Ronda, giver sobri
+    st.dishes = { 'telur-balado': 2 };
+    world.player.x = 5.5 * TILE;
+    world.player.y = 31 * TILE; // inside the pos ronda district
+    world.player.dir = 1;
+    // Pak RT stands his night watch at the ronda post, not at the mosque.
+    // Kept a few tiles from Sari so both figures read under the dialogue panel.
+    G.neighbours = G.neighbours.map((n) => (n.id === 'sobri' ? { ...n, tx: 8, ty: 28.5 } : n));
+    G.rush = null;
+    G.customers = [];
+    G.panel = null;
     return { screen: SCREEN_PLAY };
   }
   if (name === 'festival') {

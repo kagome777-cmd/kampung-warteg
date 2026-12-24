@@ -42,39 +42,39 @@ export function createRenderer(canvas) {
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
-    ctx.ellipse(x, y + 12, 10, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 16, 15, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    // body
+    // body (larger so a character reads as a figure, not a dot, at 1280x720)
     ctx.fillStyle = shirt;
     ctx.beginPath();
-    ctx.arc(x, y + bob, 9, 0, Math.PI * 2);
+    ctx.arc(x, y + bob, 13, 0, Math.PI * 2);
     ctx.fill();
     // head
     ctx.fillStyle = '#f2c89b';
     ctx.beginPath();
-    ctx.arc(x, y - 12 + bob, 7, 0, Math.PI * 2);
+    ctx.arc(x, y - 17 + bob, 10, 0, Math.PI * 2);
     ctx.fill();
     // hair / headscarf
     ctx.fillStyle = opts.scarf || '#3a2a1a';
     ctx.beginPath();
-    ctx.arc(x, y - 14 + bob, 7, Math.PI, 0);
+    ctx.arc(x, y - 20 + bob, 10, Math.PI, 0);
     ctx.fill();
     if (opts.bike) {
       ctx.fillStyle = '#b03a2e';
-      ctx.fillRect(x - 14, y + 4, 28, 6);
+      ctx.fillRect(x - 20, y + 6, 40, 8);
       ctx.fillStyle = '#222';
       ctx.beginPath();
-      ctx.arc(x - 11, y + 12, 5, 0, Math.PI * 2);
-      ctx.arc(x + 11, y + 12, 5, 0, Math.PI * 2);
+      ctx.arc(x - 16, y + 16, 7, 0, Math.PI * 2);
+      ctx.arc(x + 16, y + 16, 7, 0, Math.PI * 2);
       ctx.fill();
     }
     if (name) {
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(name, x + 1, y - 25 + bob);
+      ctx.fillText(name, x + 1, y - 36 + bob);
       ctx.fillStyle = '#fff';
-      ctx.fillText(name, x, y - 26 + bob);
+      ctx.fillText(name, x, y - 37 + bob);
     }
   }
 
@@ -159,15 +159,18 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.fillStyle = '#6b4a2f';
     ctx.fillRect(x0 + w / 2 - 12, y0 + h - 26, 24, 26);
-    // Sign board with the district name.
+    // Sign board with the district name, bilingual: Indonesian + English.
     ctx.fillStyle = '#fff8e7';
-    ctx.fillRect(x0 + w / 2 - 52, y0 + 44, 104, 20);
+    ctx.fillRect(x0 + w / 2 - 52, y0 + 44, 104, 36);
     ctx.strokeStyle = '#6b4a2f';
-    ctx.strokeRect(x0 + w / 2 - 52, y0 + 44, 104, 20);
+    ctx.strokeRect(x0 + w / 2 - 52, y0 + 44, 104, 36);
     ctx.fillStyle = '#333';
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(d.label, x0 + w / 2, y0 + 58);
+    ctx.fillStyle = '#666';
+    ctx.font = '9px sans-serif';
+    ctx.fillText(d.labelEn || '', x0 + w / 2, y0 + 73);
   }
 
   function drawMinimap(world, view) {
@@ -209,7 +212,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('PETA KAMPUNG', mx, my - 8);
+    ctx.fillText('PETA KAMPUNG / MAP', mx, my - 8);
     ctx.restore();
   }
 
@@ -358,19 +361,19 @@ export function createRenderer(canvas) {
         // Order bubble.
         ctx.fillStyle = '#fff';
         ctx.beginPath();
-        ctx.arc(c.x + 14, c.y - 30, 13, 0, Math.PI * 2);
+        ctx.arc(c.x + 16, c.y - 42, 14, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#333';
         ctx.stroke();
         ctx.fillStyle = '#333';
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(c.short || '?', c.x + 14, c.y - 26);
+        ctx.fillText(c.short || '?', c.x + 16, c.y - 38);
         // Patience bar.
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
-        ctx.fillRect(c.x - 12, c.y - 22, 24, 3);
+        ctx.fillRect(c.x - 14, c.y - 32, 28, 4);
         ctx.fillStyle = c.patience > 10 ? '#2ecc71' : '#e74c3c';
-        ctx.fillRect(c.x - 12, c.y - 22, Math.max(0, 24 * (c.patience / 30)), 3);
+        ctx.fillRect(c.x - 14, c.y - 32, Math.max(0, 28 * (c.patience / 30)), 4);
       }
     }
     // Neighbours.
@@ -387,7 +390,7 @@ export function createRenderer(canvas) {
     for (const toast of toasts || []) {
       ctx.globalAlpha = Math.max(0, 1 - toast.age / 2.5);
       ctx.fillStyle = '#fff';
-      ctx.fillText(toast.text, player.x, player.y - 46 - toast.age * 12);
+      ctx.fillText(toast.text, player.x, player.y - 58 - toast.age * 12);
       ctx.globalAlpha = 1;
     }
     ctx.restore();

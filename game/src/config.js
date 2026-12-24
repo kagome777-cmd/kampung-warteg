@@ -17,14 +17,15 @@ export const WALK_SPEED = 150; // px per second on foot
 export const BIKE_SPEED = 300; // px per second on the motorbike
 
 // The seven districts of the kampung, as rectangles in tile coords.
+// label: Indonesian sign-board text; labelEn: English line under it.
 export const DISTRICTS = [
-  { id: 'warteg', name: 'Warteg Bu Tini', x: 6, y: 13, w: 9, h: 7, ground: '#b98a4e', label: 'WARTEG' },
-  { id: 'masjid', name: 'Gang Masjid', x: 4, y: 2, w: 12, h: 7, ground: '#c9b489', label: 'MASJID' },
-  { id: 'lapangan', name: 'Lapangan Bola', x: 30, y: 2, w: 14, h: 9, ground: '#7fae56', label: 'LAPANGAN' },
-  { id: 'pasar', name: 'Pasar Pagi', x: 33, y: 14, w: 12, h: 8, ground: '#c98f5f', label: 'PASAR' },
-  { id: 'jembatan', name: 'Jembatan Sungai', x: 18, y: 29, w: 12, h: 6, ground: '#8fae9e', label: 'SUNGAI' },
-  { id: 'ronda', name: 'Pos Ronda', x: 3, y: 27, w: 8, h: 6, ground: '#a8896a', label: 'POS RONDA' },
-  { id: 'bengkel', name: 'Warung Kopi & Bengkel', x: 36, y: 27, w: 10, h: 6, ground: '#b08a5a', label: 'BENGKEL' },
+  { id: 'warteg', name: 'Warteg Bu Tini', x: 6, y: 13, w: 9, h: 7, ground: '#b98a4e', label: 'WARTEG', labelEn: 'WARTEG STALL' },
+  { id: 'masjid', name: 'Gang Masjid', x: 4, y: 2, w: 12, h: 7, ground: '#c9b489', label: 'MASJID', labelEn: 'MOSQUE' },
+  { id: 'lapangan', name: 'Lapangan Bola', x: 30, y: 2, w: 14, h: 9, ground: '#7fae56', label: 'LAPANGAN', labelEn: 'FOOTBALL FIELD' },
+  { id: 'pasar', name: 'Pasar Pagi', x: 33, y: 14, w: 12, h: 8, ground: '#c98f5f', label: 'PASAR', labelEn: 'MORNING MARKET' },
+  { id: 'jembatan', name: 'Jembatan Sungai', x: 18, y: 29, w: 12, h: 6, ground: '#8fae9e', label: 'SUNGAI', labelEn: 'RIVER BRIDGE' },
+  { id: 'ronda', name: 'Pos Ronda', x: 3, y: 27, w: 8, h: 6, ground: '#a8896a', label: 'POS RONDA', labelEn: 'NIGHT POST' },
+  { id: 'bengkel', name: 'Warung Kopi & Bengkel', x: 36, y: 27, w: 10, h: 6, ground: '#b08a5a', label: 'BENGKEL', labelEn: 'WORKSHOP & CAFÉ' },
 ];
 
 // River band (tiles) across the south; the bridge is the only crossing.
@@ -72,16 +73,17 @@ export const RECIPES = [
 ];
 
 // The 9 neighbours. home: district id; spot: tile where they stand by day.
+// roleEn: English role shown after the Indonesian one in dialogue.
 export const NEIGHBOURS = [
-  { id: 'tini', name: 'Bu Tini', role: 'Pemilik warteg dulu', district: 'warteg', x: 8, y: 17, shirt: '#c0392b', line: 'Warteg ini warisan ibu. Jaga baik-baik, ya, Sari.' },
-  { id: 'sobri', name: 'Pak RT Haji Sobri', role: 'Ketua RT', district: 'masjid', x: 9, y: 5, shirt: '#2e6b34', line: 'Warga lapar itu urusan RT juga. Masak yang enak!' },
-  { id: 'dimas', name: 'Dimas', role: 'Montir bengkel', district: 'bengkel', x: 39, y: 29, shirt: '#2c3e70', line: 'Motormu mogok? Kopi dulu, baru kita betulin.' },
-  { id: 'wulan', name: 'Mbak Wulan', role: 'Penjual sayur', district: 'pasar', x: 36, y: 17, shirt: '#d35400', line: 'Sayur segar, baru petik! Beli lima gratis satu.' },
-  { id: 'raka', name: 'Raka', role: 'Si kembar, penyerang', district: 'lapangan', x: 34, y: 6, shirt: '#f1c40f', line: 'Kak Sari, habis main bola laper banget!' },
-  { id: 'riki', name: 'Riki', role: 'Si kembar, kiper', district: 'lapangan', x: 38, y: 6, shirt: '#f39c12', line: 'Aku jaga gawang, Raka yang cetak gol. Eh, kebalik?' },
-  { id: 'karso', name: 'Pakde Karso', role: 'Tukang pancing', district: 'jembatan', x: 23, y: 28, shirt: '#7d5a3c', line: 'Lele di sungai ini gede-gede. Pancing, jangan beli!' },
-  { id: 'bram', name: 'Pak Bram', role: 'Minimarket', district: 'pasar', x: 42, y: 17, shirt: '#6c3483', line: 'Minimarket saya buka 24 jam. Warteg? Cuma sampai sore.' },
-  { id: 'sari2', name: 'Mbak Sari', role: 'Tetangga warung kopi', district: 'bengkel', x: 38, y: 30, shirt: '#16a085', line: 'Kopi tubruk di sini paling nendang sekampung.' },
+  { id: 'tini', name: 'Bu Tini', role: 'Pemilik warteg dulu', roleEn: 'Former warteg owner', district: 'warteg', x: 8, y: 17, shirt: '#c0392b', line: 'Warteg ini warisan ibu. Jaga baik-baik, ya, Sari.' },
+  { id: 'sobri', name: 'Pak RT Haji Sobri', role: 'Ketua RT', roleEn: 'Village chief (RT)', district: 'masjid', x: 9, y: 5, shirt: '#2e6b34', line: 'Warga lapar itu urusan RT juga. Masak yang enak!' },
+  { id: 'dimas', name: 'Dimas', role: 'Montir bengkel', roleEn: 'Workshop mechanic', district: 'bengkel', x: 39, y: 29, shirt: '#2c3e70', line: 'Motormu mogok? Kopi dulu, baru kita betulin.' },
+  { id: 'wulan', name: 'Mbak Wulan', role: 'Penjual sayur', roleEn: 'Vegetable seller', district: 'pasar', x: 36, y: 17, shirt: '#d35400', line: 'Sayur segar, baru petik! Beli lima gratis satu.' },
+  { id: 'raka', name: 'Raka', role: 'Si kembar, penyerang', roleEn: 'Twin, striker', district: 'lapangan', x: 34, y: 6, shirt: '#f1c40f', line: 'Kak Sari, habis main bola laper banget!' },
+  { id: 'riki', name: 'Riki', role: 'Si kembar, kiper', roleEn: 'Twin, goalkeeper', district: 'lapangan', x: 38, y: 6, shirt: '#f39c12', line: 'Aku jaga gawang, Raka yang cetak gol. Eh, kebalik?' },
+  { id: 'karso', name: 'Pakde Karso', role: 'Tukang pancing', roleEn: 'Fisherman', district: 'jembatan', x: 23, y: 28, shirt: '#7d5a3c', line: 'Lele di sungai ini gede-gede. Pancing, jangan beli!' },
+  { id: 'bram', name: 'Pak Bram', role: 'Minimarket', roleEn: 'Minimarket owner', district: 'pasar', x: 42, y: 17, shirt: '#6c3483', line: 'Minimarket saya buka 24 jam. Warteg? Cuma sampai sore.' },
+  { id: 'sari2', name: 'Mbak Sari', role: 'Tetangga warung kopi', roleEn: 'Coffee stall neighbour', district: 'bengkel', x: 38, y: 30, shirt: '#16a085', line: 'Kopi tubruk di sini paling nendang sekampung.' },
 ];
 
 // 12 quests. day: which day they unlock. reward: { coins, rep }.

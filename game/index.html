@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kampung Warteg — dunia kecil yang jalan di atas nasi dan gosip</title>
+<title>Kampung Warteg — 7 Districts, 12 Quests, 18 Recipes, 2 Endings</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b1d; font-family: system-ui, sans-serif; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -67,10 +67,10 @@
   <span class="chip" id="hudCoins">Rp500</span>
   <span class="chip" id="hudRep">★ 0</span>
   <span id="hudQuests">Misi: —</span>
-  <button id="btnQuests" type="button">Misi (Q)</button>
-  <button id="btnCook" type="button">Masak</button>
-  <button id="btnShop" type="button">Belanja</button>
-  <button id="btnFish" type="button">Pancing</button>
+  <button id="btnQuests" type="button">Misi / Quests (Q)</button>
+  <button id="btnCook" type="button">Masak / Cook</button>
+  <button id="btnShop" type="button">Belanja / Shop</button>
+  <button id="btnFish" type="button">Pancing / Fish</button>
 </div>
 <div id="hudRush"></div>
 <div id="hudHint">WASD: jalan • E: interaksi</div>
@@ -105,19 +105,19 @@
 </div>
 
 <div class="panel center" id="panelShop">
-  <h2>🛒 Pasar Pagi &amp; Bengkel</h2>
+  <h2>🛒 Pasar Pagi / Morning Market &amp; Bengkel</h2>
   <div id="shopList"></div>
   <button id="shopClose" class="secondary" type="button">Tutup (Esc)</button>
 </div>
 
 <div class="panel center" id="panelCook">
-  <h2>🍳 Dapur Warteg Bu Tini</h2>
+  <h2>🍳 Dapur Warteg Bu Tini / Warteg Kitchen</h2>
   <div id="cookList"></div>
   <button id="cookClose" class="secondary" type="button">Tutup (Esc)</button>
 </div>
 
 <div class="panel center" id="panelQuests">
-  <h2>📋 Misi Kampung</h2>
+  <h2>📋 Misi Kampung / Village Quests</h2>
   <div id="questList"></div>
   <button id="questClose" class="secondary" type="button">Tutup (Esc)</button>
 </div>
