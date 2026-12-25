@@ -125,7 +125,18 @@ export function stageShot(name, G) {
     // them on screen; what matters is the screen gap, not the world
     // gap.) At 7.5 she is still at the counter's west end, in front of
     // it, head top below the etalase dishes.
-    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 7.5, ty: 21.0 } : n));
+    // Round 12 (Paddy 9.5/10 point 3: part of her body still covered by
+    // the customer in front): the queue spacing (45-54px gaps between
+    // customer bodies) is narrower than her 87px body, so NO position
+    // inside the queue row clears her — the probe's best in-row spot is
+    // ty 20.5 (total bbox overlap 1978px2 vs 2814 at 21.0, -30%), 16u
+    // further north so she sits higher on screen, further from the
+    // customers. She stays at the counter's west end; her torso + apron
+    // stay above the low counter (20u tall), only her shins go behind
+    // its front face — she reads as standing AT the counter serving,
+    // not hidden behind it (that was ty 19.5 in round 6). If the
+    // screenshot shows the counter hiding her, revert to ty 21.0.
+    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 7.5, ty: 20.5 } : n));
     // Sari is ON FOOT at the warteg (design: she walks, no motor/bicycle
     // in any shot — the old parked bike beside the stall is removed).
     cooking.jobs = [
@@ -227,6 +238,16 @@ export function stageShot(name, G) {
     // reads ~54px — no smaller than round 7; the separation comes from
     // the house scale (15, round 8) + the frontal camera + the stall
     // move, not from widening the zoom.
+    // Round 12, second take: zoom 0.72 + player px 32 was TRIED and
+    // REVERTED — the frame probe's camera model is ~50px optimistic at
+    // zoom 0.72, so the real screenshot CUT the BUMBU stall + sign at
+    // the right edge and the leftmost house at the left edge, and the
+    // trio spread out with the "E: Bicara dengan Mbak Wulan" pill lost
+    // (Wulan 3.16 tiles away, past the 2.2 range). The zoom lever is
+    // NOT worth the framing damage: the accessory fixes (flat flowers,
+    // mirrored folder) carry the readability, and Wulan/Bram step just
+    // 0.5 tile south of Sari (ty 22.5, ~4% bigger, still inside the 2.2
+    // interaction range so the pill stays) instead of a full tile.
     world.player.dir = -1;
     // Wulan and Bram stand IN FRONT of the stalls with Sari on the market
     // floor (south side), facing south toward the camera — not behind the
@@ -239,9 +260,17 @@ export function stageShot(name, G) {
     // trio stays compact around Sari at (33,21) instead of spreading
     // east; Bram's folder now faces the camera (render3d.js) and Wulan's
     // daster blooms are bigger (Paddy 9/10 point 3).
+    // Round 12, second take: Wulan + Bram step just 0.5 tile south of
+    // Sari (ty 22.5) — a touch closer to the camera (~4% bigger) while
+    // staying inside the 2.2-tile interaction range, so the "E: Bicara
+    // dengan Mbak Wulan" pill stays. (A full tile south, ty 23, was tried
+    // in the first take: it pushed Wulan past the range and the pill fell
+    // back to the generic controls.) They stay in front of their stalls
+    // (Wulan SAYUR/BUAH, Bram IKAN/BUMBU), clear of the garden plot at
+    // (32,22) which sits west of them.
     G.neighbours = G.neighbours.map((n) => {
-      if (n.id === 'wulan') return { ...n, tx: 35, ty: 22 };
-      if (n.id === 'bram') return { ...n, tx: 38, ty: 22 };
+      if (n.id === 'wulan') return { ...n, tx: 35, ty: 22.5 };
+      if (n.id === 'bram') return { ...n, tx: 38, ty: 22.5 };
       return n;
     });
     G.rush = null;
@@ -262,7 +291,12 @@ export function stageShot(name, G) {
     // the left. Char ~73px — smaller, but the enlarged accessories
     // (round 6 point 5) keep the rantang/basket/folder readable, and
     // shots 1/3/4 carry the close faces (point 1).
-    G.camZoom = 0.80; // wider for the whole house row; char ~73px
+    G.camZoom = 0.80; // BACK to 0.80 (round 12, second take): zoom 0.72 was
+    // tried and reverted — it cut the BUMBU stall + sign and the leftmost
+    // house in the real screenshot (the frame probe is ~50px optimistic
+    // at 0.72). The round-11 framing (3 houses whole, all 4 signs, warung
+    // whole) is proven at 0.80; the accessory readability now comes from
+    // the rebuilds (flat flower plates, mirrored folder), not the zoom.
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = -0.9; // Sari at 3/4 toward the SOUTH-WEST camera
     // (round 8: the camera moved to side -30, so her facing mirrors the

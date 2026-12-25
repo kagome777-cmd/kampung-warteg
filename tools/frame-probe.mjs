@@ -337,6 +337,45 @@ else if (mode === 'shot2v-new') {
   evalShot2(34, 21, 0.80, 35, 20, 17);
   console.log('--- house scale 17, player (36,21) ---');
   evalShot2(36, 21, 0.80, 35, 20, 17);
+} else if (mode === 'shot2r12') {
+  // Round-12: trio closer to camera (py south) and/or zoom in, so Bram's
+  // folder + Wulan's daster blooms read at FULL size. Must keep: 3 Row N
+  // houses whole (roofs below HUD, sy0>45), all 4 signs in frame, warung
+  // whole at left, trio feet in frame, no edge trees.
+  console.log('--- R12 baseline: player 33,22, zoom 0.80 ---');
+  evalShot2r9(33, 22, 0.80, 35, -30);
+  console.log('--- B: trio 1 tile south (py 23), zoom 0.80 ---');
+  evalShot2r9(33, 23, 0.80, 35, -30);
+  console.log('--- C: zoom 0.72, py 22 ---');
+  evalShot2r9(33, 22, 0.72, 35, -30);
+  console.log('--- D: py 23 + zoom 0.72 ---');
+  evalShot2r9(33, 23, 0.72, 35, -30);
+  console.log('--- E: py 23.5 + zoom 0.75 ---');
+  evalShot2r9(33, 23.5, 0.75, 35, -30);
+  console.log('--- F: py 23 + zoom 0.75 ---');
+  evalShot2r9(33, 23, 0.75, 35, -30);
+  console.log('--- G: py 24 + zoom 0.80 (2 tiles south) ---');
+  evalShot2r9(33, 24, 0.80, 35, -30);
+  console.log('--- H: zoom 0.72, py 22, side -15 (fix left edge without moving trio south) ---');
+  evalShot2r9(33, 22, 0.72, 35, -15);
+  console.log('--- I: zoom 0.72, py 22, side -20 ---');
+  evalShot2r9(33, 22, 0.72, 35, -20);
+  console.log('--- J: zoom 0.75, py 22, side -20 ---');
+  evalShot2r9(33, 22, 0.75, 35, -20);
+  console.log('--- K: px 32 (west), py 22, zoom 0.72 ---');
+  evalShot2r9(32, 22, 0.72, 35, -30);
+  console.log('--- L: px 32, py 23, zoom 0.72 ---');
+  evalShot2r9(32, 23, 0.72, 35, -30);
+} else if (mode === 'shot2r12v') {
+  // Roof-gap check for the round-12 zoom candidates (hs15, ws16, trio W35 B38).
+  console.log('--- baseline zoom 0.80, px33 py22 ---');
+  evalShot2v(33, 22, 0.80, 35, -30, 15, 16, 35, 38);
+  console.log('--- D: px33 py23 zoom 0.72 ---');
+  evalShot2v(33, 23, 0.72, 35, -30, 15, 16, 35, 38);
+  console.log('--- K: px32 py22 zoom 0.72 ---');
+  evalShot2v(32, 22, 0.72, 35, -30, 15, 16, 35, 38);
+  console.log('--- L: px32 py23 zoom 0.72 ---');
+  evalShot2v(32, 23, 0.72, 35, -30, 15, 16, 35, 38);
 } else if (mode === 'shot2r10') {
   // Round-10 MAP-CHANGE staging: stalls moved 48u south (cz 624), trio +
   // player step south to y=22 to stay in front of them; warung moved west

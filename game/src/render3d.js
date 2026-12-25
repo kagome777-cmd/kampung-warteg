@@ -258,29 +258,35 @@ function buildPerson(spec) {
   // round 8 (Paddy 9/10 point 3: chest r=9, skirt r=8.5) and round 9
   // (Paddy 9.5/10 point 2: chest r=11, skirt r=10, pushed 0.5u prouder
   // of the cloth so the caps read instead of sinking into the torso).
-  // Round 10 (Paddy 9.5/10 point 2 again: still not clear at FULL size
-  // without crop): chest r=13, skirt r=12, and the chest blooms now
-  // stagger over two rows (y 30/36) with a wider x spread, so they read
-  // as separate flowers instead of one light band. Body scale stays
-  // 1.7u — only the accessory grows.
-  // Round 11 (Paddy 9.5/10 point 1 AGAIN: still not clear at FULL size
-  // without crop): the blooms read as one light band, not a flower
-  // pattern — same light colours, merged edges. Now 5 SEPARATE blooms:
-  // wider x spacing (6u), slightly smaller radius (11) so they stop
-  // merging, HIGH-CONTRAST alternating colours (white / deep purple /
-  // yellow / deep green) against the pink daster, each with a dark
-  // centre dot on its front point so it reads as a FLOWER, not a blob.
+  // Round 12 (Paddy 9.5/10 point 2 AGAIN: blooms still not clear at FULL
+  // size without crop): the old r=11 BLOBS overlapped — spacing 6u is far
+  // less than the 22u diameter, so the 5 chest blooms merged into one
+  // spiky multicolour mass that hid the pink daster entirely; it read as
+  // a pile of cones, not flowers on a dress. Root cause is SHAPE, not
+  // size: 3D blobs protruding in all directions merge at this scale. Now
+  // FLAT flower plates ON the dress front, like the apron: thin boxes
+  // (depth 1) flush on the cloth, spaced wider than they are wide so
+  // they stay separate, high-contrast colours with a dark centre dot
+  // proud of each face. The pink daster shows between them, so the dress
+  // reads as pink WITH flowers. Body scale stays 1.7u.
   if (spec.daster) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
-    const petals = ['#ffffff', '#6c3483', '#f1c40f', '#1e8449', '#ffffff'];
-    for (let i = 0; i < 5; i++) {
-      const bx = -12 + i * 6, by = 30 + (i % 2) * 6, bz = torsoD / 2 + 2;
-      pushBlob(tris, bx, by, bz, 11, hexRgb(petals[i]));
-      pushBox(tris, bx, by, bz + 11, 4, 4, 1.5, hexRgb('#7b241c')); // centre dot
+    const chestFlowers = [
+      { x: -7, y: 33, c: '#ffffff' },
+      { x: 0, y: 36, c: '#6c3483' },
+      { x: 7, y: 33, c: '#f1c40f' },
+    ];
+    for (const f of chestFlowers) {
+      pushBox(tris, f.x, f.y, torsoD / 2 + 0.5, 7, 7, 1, hexRgb(f.c)); // petal plate
+      pushBox(tris, f.x, f.y, torsoD / 2 + 1.2, 2.5, 2.5, 1, hexRgb('#7b241c')); // centre dot
     }
-    const skirtPetals = ['#f1c40f', '#6c3483', '#ffffff'];
-    for (let i = 0; i < 3; i++) {
-      pushBlob(tris, -10 + i * 10, 20 + (i % 2) * 3, torsoD / 2 + 2, 10, hexRgb(skirtPetals[i]));
+    const skirtFlowers = [
+      { x: -6, y: 21, c: '#f1c40f' },
+      { x: 6, y: 21, c: '#ffffff' },
+    ];
+    for (const f of skirtFlowers) {
+      pushBox(tris, f.x, f.y, (torsoD + 1) / 2 + 0.5, 6, 6, 1, hexRgb(f.c));
+      pushBox(tris, f.x, f.y, (torsoD + 1) / 2 + 1.2, 2, 2, 1, hexRgb('#7b241c'));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
@@ -373,19 +379,20 @@ function buildPerson(spec) {
     // cream label card, so it reads as a folder against the white shirt
     // even at 54px; enlarged slightly to 26 wide x 30 tall. Body scale
     // stays 1.7u — only the accessory grows.
-    // Round 11 (Paddy 9.5/10 point 1 AGAIN: still not clear at FULL size
-    // without crop): kraft-on-tan is low contrast too — the folder's
-    // south face sits against the tan market floor behind it. Now a
-    // DARK BROWN body (30x34) with the kraft face (28x32) proud of it,
-    // so a dark border frames the folder on every side — it pops against
-    // the white shirt AND the tan floor. Red band wider (8 tall, wraps
-    // 0.5u past the face) and the cream label bigger (18x11). Folder
-    // centre raised to y=15 so the taller body keeps the old -2u bottom
-    // instead of clipping deeper into the ground.
-    pushBox(tris, 18, 15, 4, 30, 34, 6, hexRgb('#4a2c14')); // dark body = outline
-    pushBox(tris, 18, 15, 7.5, 28, 32, 1, hexRgb('#b07a3e')); // kraft face
-    pushBox(tris, 18, 24, 8.2, 29, 8, 1, hexRgb('#e74c3c')); // red band
-    pushBox(tris, 18, 9, 8.2, 18, 11, 1, hexRgb('#fff8e7')); // cream label
+    // Round 12 (Paddy 9.5/10 point 1 AGAIN: still not clear at FULL size
+    // without crop): at his side (x=+18, his LEFT) the folder sat on the
+    // FAR side from the SW shot-2 camera, half-hidden behind his arm and
+    // torso, reading as a brown box at his hip. Root cause is PLACEMENT,
+    // not size/contrast (rounds 9-11 already grew it to 30x34 and framed
+    // it dark-on-kraft). Mirrored to x=-18 — his RIGHT, the NEAR side
+    // from the SW camera — so the full dark-bordered kraft face, red band
+    // and cream label show instead of peeking from behind his torso. The
+    // tie stays clear (folder edge at x=-3, tie at -2.5..2.5). Body scale
+    // stays 1.7u — only the accessory moves.
+    pushBox(tris, -18, 15, 4, 30, 34, 6, hexRgb('#4a2c14')); // dark body = outline
+    pushBox(tris, -18, 15, 7.5, 28, 32, 1, hexRgb('#b07a3e')); // kraft face
+    pushBox(tris, -18, 24, 8.2, 29, 8, 1, hexRgb('#e74c3c')); // red band
+    pushBox(tris, -18, 9, 8.2, 18, 11, 1, hexRgb('#fff8e7')); // cream label
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning
