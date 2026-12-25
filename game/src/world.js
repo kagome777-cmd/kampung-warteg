@@ -141,11 +141,16 @@ export function buildMap(seed) {
     // scatter trees south of the y=24 road loom huge and cut off at the
     // bottom of the SW hero camera (round 8, Paddy 9/10 point 4: the
     // (9,25) tree filled the bottom-left quarter, (18,25) the right edge)
-    (x >= 26 && x <= 42 && y >= 25 && y <= 26) || // shot-2 foreground:
+    (x >= 26 && x <= 42 && y >= 25 && y <= 28) || // shot-2 foreground:
     // the same, south of the market floor for the SE/SW market camera —
     // the (37,25)+(37,25B) clump filled the bottom-centre, (30,26) and
-    // (32,25) the bottom-left. The neat roadside row (30,27) is outside
-    // both strips and stays.
+    // (32,25) the bottom-left. Round 11 (Paddy 9.5/10 point 3): extended
+    // to y28 — the (32,28) scatter tree's canopy sat cut off at the
+    // bottom edge of shot 2. Verified: y27-28 holds ONLY that tree.
+    // The neat roadside row (30,27) is NOT covered by this strip (the
+    // row is added below without a noTree check) — it is removed from
+    // the row list itself, for the same reason: its canopy filled the
+    // bottom-centre-left of shot 2, cut off at the frame edge.
     (x >= 21 && x <= 26 && (y === 28 || y === 29 || y === 34 || y === 35)); // bridge sightline
   for (let i = 0; i < 150; i++) {
     const x = intBetween(rnd, 1, MAP_W - 2);
@@ -165,7 +170,12 @@ export function buildMap(seed) {
   // plots are plain grass, clear of districts, houses, roads and the
   // kelontong (the gap at y 21-25 is deliberate — no tree in front of
   // the warung; y=18 is the pasar spur road, so the row steps around it).
-  for (const [x, y] of [[30, 14], [30, 16], [30, 20], [30, 27]]) {
+  // (30,27) was in the row until round 11: its canopy filled the
+  // bottom-centre-left of shot 2, cut off at the frame edge (Paddy
+  // 9.5/10 point 3). The row still reads as a neat aligned row at
+  // [14,16,20] along the road's west side; the gap south of y20 is the
+  // warung gap extended, not a missing tree.
+  for (const [x, y] of [[30, 14], [30, 16], [30, 20]]) {
     if (tiles[y * MAP_W + x] !== T_GRASS) continue;
     if (trees.some((t) => t.x === x && t.y === y)) continue;
     trees.push({ x, y, big: false });
@@ -191,7 +201,21 @@ export function buildMap(seed) {
       if (x >= h.x - 2 && x <= h.x + h.w + 1 && y >= h.y - 2 && y <= h.y + h.h + 1) { clear = false; break; }
     }
     if (!clear) continue;
-    decor.push({ kind: decorKinds[i % decorKinds.length], x, y });
+    const kind = decorKinds[i % decorKinds.length];
+    // Round 11 (Paddy 9.5/10 point 2): two random ponds read as stray
+    // blue puddles in shot 2 — (28,21) in front of the warung and
+    // (33,26) on the market floor's south foreground. Ponds stay only in
+    // the north/east grass, clear of the market, warung and shot-2
+    // foreground. (Round-11 probe: this rect holds exactly those two.)
+    if (kind === 'pond' && x >= 24 && x <= 46 && y >= 13 && y <= 30) continue;
+    // Round 11 (Paddy 9.5/10 point 3, foreground): benches in the shot-2
+    // foreground strip read cut off at the bottom edge — the (26,26)
+    // bench's centre sat exactly on the frame's bottom edge (sy 720).
+    // (The (28,27) bench in the same strip is fully below the frame, so
+    // removing it is invisible.) Flower beds in the strip stay — the
+    // (34,25) bed reads whole in the foreground, not cut off.
+    if (kind === 'bench' && x >= 26 && x <= 42 && y >= 25 && y <= 28) continue;
+    decor.push({ kind, x, y });
   }
   return { tiles, trees, houses, decor };
 }

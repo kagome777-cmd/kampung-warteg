@@ -263,20 +263,38 @@ function buildPerson(spec) {
   // stagger over two rows (y 30/36) with a wider x spread, so they read
   // as separate flowers instead of one light band. Body scale stays
   // 1.7u — only the accessory grows.
+  // Round 11 (Paddy 9.5/10 point 1 AGAIN: still not clear at FULL size
+  // without crop): the blooms read as one light band, not a flower
+  // pattern — same light colours, merged edges. Now 5 SEPARATE blooms:
+  // wider x spacing (6u), slightly smaller radius (11) so they stop
+  // merging, HIGH-CONTRAST alternating colours (white / deep purple /
+  // yellow / deep green) against the pink daster, each with a dark
+  // centre dot on its front point so it reads as a FLOWER, not a blob.
   if (spec.daster) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
-    const petals = ['#ffffff', '#f1c40f', '#e67e22', '#ffffff', '#f1c40f'];
+    const petals = ['#ffffff', '#6c3483', '#f1c40f', '#1e8449', '#ffffff'];
     for (let i = 0; i < 5; i++) {
-      pushBlob(tris, -9 + i * 4.5, 30 + (i % 2) * 6, torsoD / 2 + 2, 13, hexRgb(petals[i]));
+      const bx = -12 + i * 6, by = 30 + (i % 2) * 6, bz = torsoD / 2 + 2;
+      pushBlob(tris, bx, by, bz, 11, hexRgb(petals[i]));
+      pushBox(tris, bx, by, bz + 11, 4, 4, 1.5, hexRgb('#7b241c')); // centre dot
     }
-    const skirtPetals = ['#f1c40f', '#ffffff', '#e67e22'];
+    const skirtPetals = ['#f1c40f', '#6c3483', '#ffffff'];
     for (let i = 0; i < 3; i++) {
-      pushBlob(tris, -8 + i * 8, 20 + (i % 2) * 3, torsoD / 2 + 2, 12, hexRgb(skirtPetals[i]));
+      pushBlob(tris, -10 + i * 10, 20 + (i % 2) * 3, torsoD / 2 + 2, 10, hexRgb(skirtPetals[i]));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
+  // Round 11 (Paddy 9.5/10 point 4): Bu Tini's cream apron read as a
+  // small pale patch on her green kebaya. Now bigger on a full body
+  // (20x20, covers the torso front) with a dark outline backing so the
+  // cream face pops; Sari's blue apron gets the same treatment
+  // (dark-blue outline) — hers already read, the outline only sharpens
+  // it. Body scale stays 1.7u — only the accessory grows.
   if (spec.apron) {
-    pushBox(tris, 0, 28, torsoD / 2 + 0.5, spec.full ? 18 : 16, 16, 2, hexRgb(spec.apronColor || '#fff8e7'));
+    const aw = spec.full ? 20 : 16, ah = spec.full ? 20 : 16;
+    const az = torsoD / 2 + 0.5;
+    if (spec.apronOutline) pushBox(tris, 0, 28, az - 0.25, aw + 2, ah + 2, 1, hexRgb(spec.apronOutline));
+    pushBox(tris, 0, 28, az, aw, ah, 2, hexRgb(spec.apronColor || '#fff8e7'));
   }
   // Tie down the front (Pak Bram) — wider in round 6 (Paddy 9/10 point 5).
   if (spec.tie) pushBox(tris, 0, 29, torsoD / 2 + 1, 5, 16, 1.5, hexRgb(spec.tie));
@@ -355,9 +373,19 @@ function buildPerson(spec) {
     // cream label card, so it reads as a folder against the white shirt
     // even at 54px; enlarged slightly to 26 wide x 30 tall. Body scale
     // stays 1.7u — only the accessory grows.
-    pushBox(tris, 18, 13, 4, 26, 30, 6, hexRgb('#b07a3e'));
-    pushBox(tris, 18, 22, 7.5, 27, 7, 1, hexRgb('#e74c3c')); // red band
-    pushBox(tris, 18, 9, 7.5, 16, 9, 1, hexRgb('#fff8e7')); // cream label
+    // Round 11 (Paddy 9.5/10 point 1 AGAIN: still not clear at FULL size
+    // without crop): kraft-on-tan is low contrast too — the folder's
+    // south face sits against the tan market floor behind it. Now a
+    // DARK BROWN body (30x34) with the kraft face (28x32) proud of it,
+    // so a dark border frames the folder on every side — it pops against
+    // the white shirt AND the tan floor. Red band wider (8 tall, wraps
+    // 0.5u past the face) and the cream label bigger (18x11). Folder
+    // centre raised to y=15 so the taller body keeps the old -2u bottom
+    // instead of clipping deeper into the ground.
+    pushBox(tris, 18, 15, 4, 30, 34, 6, hexRgb('#4a2c14')); // dark body = outline
+    pushBox(tris, 18, 15, 7.5, 28, 32, 1, hexRgb('#b07a3e')); // kraft face
+    pushBox(tris, 18, 24, 8.2, 29, 8, 1, hexRgb('#e74c3c')); // red band
+    pushBox(tris, 18, 9, 8.2, 18, 11, 1, hexRgb('#fff8e7')); // cream label
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning

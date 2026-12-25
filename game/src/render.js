@@ -362,7 +362,7 @@ export function createRenderer(canvas) {
     const dynShadows = [];
     const personCache = {};
     function personFor(spec) {
-      const key = [spec.shirt, spec.kerudung || '', spec.peci ? 'peci' : '', spec.cap || '', spec.apron ? 'apron:' + (spec.apronColor || '') : '', spec.headband || '', spec.strawHat ? 'straw' : '', spec.sash || '', spec.basket ? 'basket' : '', spec.pants || '', spec.ponytail ? 'pony' : '', spec.sanggul ? 'sanggul' : '', spec.mustache ? 'must' : '', spec.sarong || '', spec.helmetInHand || '', spec.slingBag ? 'sling' : '', spec.daster ? 'daster' : '', spec.tie || '', spec.folder ? 'folder' : '', spec.fishingRod ? 'rod' : '', spec.rantang ? 'rantang' : '', spec.reversedCap || '', spec.full ? 'full' : ''].join('|');
+      const key = [spec.shirt, spec.kerudung || '', spec.peci ? 'peci' : '', spec.cap || '', spec.apron ? 'apron:' + (spec.apronColor || '') + ':' + (spec.apronOutline || '') : '', spec.headband || '', spec.strawHat ? 'straw' : '', spec.sash || '', spec.basket ? 'basket' : '', spec.pants || '', spec.ponytail ? 'pony' : '', spec.sanggul ? 'sanggul' : '', spec.mustache ? 'must' : '', spec.sarong || '', spec.helmetInHand || '', spec.slingBag ? 'sling' : '', spec.daster ? 'daster' : '', spec.tie || '', spec.folder ? 'folder' : '', spec.fishingRod ? 'rod' : '', spec.rantang ? 'rantang' : '', spec.reversedCap || '', spec.full ? 'full' : ''].join('|');
       if (!personCache[key]) personCache[key] = buildPerson(spec);
       return personCache[key];
     }
@@ -377,7 +377,7 @@ export function createRenderer(canvas) {
     // plus a distinct scale and pants colour each, so no two neighbours
     // read as the same block.
     const NEIGHBOUR_STYLE = {
-      tini: { sanggul: true, apron: true, apronColor: '#f5efe0', pants: '#5a3d26', scale: 1.15, full: true },
+      tini: { sanggul: true, apron: true, apronColor: '#f5efe0', apronOutline: '#145a32', pants: '#5a3d26', scale: 1.15, full: true },
       sobri: { peci: true, mustache: true, sarong: '#f5f5f5', pants: '#2a2a3a', scale: 1.18 },
       dimas: { helmetInHand: '#27ae60', slingBag: true, pants: '#2c3e70', scale: 1.12 },
       wulan: { daster: true, basket: true, pants: '#4a3a2a', scale: 1.08 },
@@ -398,6 +398,7 @@ export function createRenderer(canvas) {
         cap: st.cap || null,
         apron: !!st.apron,
         apronColor: st.apronColor || null,
+        apronOutline: st.apronOutline || null,
         headband: st.headband || null,
         strawHat: !!st.strawHat,
         sash: st.sash || null,
@@ -455,7 +456,7 @@ export function createRenderer(canvas) {
     // the warteg, small rantang in hand — NO kerudung, NO motor; she walks
     // everywhere). Faces her walking direction.
     {
-      const spec = { shirt: '#f1c40f', pants: '#2c3e70', ponytail: true, apron: true, apronColor: '#2980b9', rantang: true, phase: view.walkPhase != null ? view.walkPhase : t * 10, moving: view.walkPhase != null ? true : player.moving };
+      const spec = { shirt: '#f1c40f', pants: '#2c3e70', ponytail: true, apron: true, apronColor: '#2980b9', apronOutline: '#1a5276', rantang: true, phase: view.walkPhase != null ? view.walkPhase : t * 10, moving: view.walkPhase != null ? true : player.moving };
       const tris = personFor(spec);
       // view.playerRotY (staged shots only) faces Sari toward the camera
       // (0 = south) so her face, yellow shirt, blue apron and rantang read

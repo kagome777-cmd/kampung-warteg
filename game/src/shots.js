@@ -104,7 +104,28 @@ export function stageShot(name, G) {
     // customer, who hid all but her head. Here the full kebaya + apron
     // read; her head top (y~63) stays below the etalase/ledge dishes
     // (y 72+), so she never covers the food.
-    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 8, ty: 21.0 } : n));
+    // Round 11 (Paddy 9.5/10 point 4): at tx 8.0 her 24u body (spans
+    // 260-284) overlapped the Nasi customer's east edge (244-268) by 8u
+    // in world x, so the Sayur customer's green torso + order bubble
+    // crossed her face and apron. At tx 8.25 she sits EXACTLY in the
+    // middle of the 7.5-9 gap (spans 268-292, touching neither
+    // neighbour), so her kebaya + apron read clear of both customers.
+    // CORRECTION (round 11, second take): 8.25 is the WORLD-x centre
+    // of the gap, but the SW camera (side -120) is diagonal — in SCREEN
+    // space the Sayur customer (9, 22.25) sits almost exactly on the
+    // sightline to (8.25, 21.0): probe with the exact render.js camera
+    // (player (448,688), zoom 0.68, pitch 24, side -120) puts her head
+    // 22px from the Sayur customer's head and her apron behind his
+    // torso — the 4x crop proves it: only her name tag + a sliver of
+    // apron show, the face in front is the Sayur customer's. The
+    // SCREEN-space centre of the gap is tx 7.5: head 73px from Nasi and
+    // 74px from Sayur, torso likewise balanced, head top clear of both
+    // order bubbles. (World-x 7.5 = her body spans 244-268, touching
+    // the Nasi customer's west edge — but the diagonal camera separates
+    // them on screen; what matters is the screen gap, not the world
+    // gap.) At 7.5 she is still at the counter's west end, in front of
+    // it, head top below the etalase dishes.
+    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 7.5, ty: 21.0 } : n));
     // Sari is ON FOOT at the warteg (design: she walks, no motor/bicycle
     // in any shot — the old parked bike beside the stall is removed).
     cooking.jobs = [
