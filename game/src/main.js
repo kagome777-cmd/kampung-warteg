@@ -744,7 +744,7 @@ function runShot(name) {
   function paint() {
     updateHUD();
     renderer.draw(
-      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing, camZoom: G.camZoom, charScale: G.charScale, bikeRotY: G.bikeRotY, parkedBike: G.parkedBike, playerRotY: G.playerRotY },
+      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing, camZoom: G.camZoom, charScale: G.charScale, bikeRotY: G.bikeRotY, parkedBike: G.parkedBike, playerRotY: G.playerRotY, camPitch: G.camPitch, camSide: G.camSide, walkPhase: G.walkPhase },
       G.screen,
       G.time,
     );

@@ -112,9 +112,18 @@ const NEAR = 2;
 // zoom < 1 moves the camera closer (same angle) so staged shots read
 // bigger: characters and the motorbike stop being tiny blocks at 1280px.
 // Live play always uses zoom 1.
-function makeCamera(player, W, H, zoom = 1) {
-  const eye = [player.x, 380 * zoom, player.y + 250 * zoom];
-  const target = [player.x, 0, player.y - 70 * zoom];
+// pitchDeg lowers the camera for a 3/4 hero angle (35° for staged shots:
+// the 50° top-down view made block heads dominate and hid faces,
+// ponytails, aprons and food). (E,S,T) interpolate so 50° reproduces the
+// old framing exactly; sideOffset shifts the eye sideways for a gentle
+// 3/4 (a 70-unit offset at ~400 distance is ~10°). Live play keeps 50°/0.
+function makeCamera(player, W, H, zoom = 1, pitchDeg = 50, sideOffset = 0) {
+  const p = Math.max(20, Math.min(50, pitchDeg));
+  const E = 380 - (50 - p) * 6.67;
+  const S = 250 + (50 - p) * 7.33;
+  const T = 70 - (50 - p) * 2;
+  const eye = [player.x + sideOffset * zoom, E * zoom, player.y + S * zoom];
+  const target = [player.x, 0, player.y - T * zoom];
   const f = vnorm(vsub(target, eye));
   const r = vnorm(vcross(f, [0, 1, 0]));
   const u = vcross(r, f);
@@ -272,7 +281,7 @@ export function createRenderer(canvas) {
     const { world, neighbours, customers, toasts, fishing } = view;
     const { map, state, player } = world;
     const W = canvas.width, H = canvas.height;
-    const cam = makeCamera(player, W, H, view.camZoom || 1);
+    const cam = makeCamera(player, W, H, view.camZoom || 1, view.camPitch || 50, view.camSide || 0);
     // charScale > 1 (staged shots only) enlarges every person relative to
     // the buildings, so kerudung/apron/peci/sash read at screenshot size
     // instead of the whole neighbour collapsing into one coloured block
@@ -412,7 +421,7 @@ export function createRenderer(canvas) {
     // the warteg, small rantang in hand — NO kerudung, NO motor; she walks
     // everywhere). Faces her walking direction.
     {
-      const spec = { shirt: '#f1c40f', pants: '#2c3e70', ponytail: true, apron: true, apronColor: '#2980b9', rantang: true, phase: t * 10, moving: player.moving };
+      const spec = { shirt: '#f1c40f', pants: '#2c3e70', ponytail: true, apron: true, apronColor: '#2980b9', rantang: true, phase: view.walkPhase != null ? view.walkPhase : t * 10, moving: view.walkPhase != null ? true : player.moving };
       const tris = personFor(spec);
       // view.playerRotY (staged shots only) faces Sari toward the camera
       // (0 = south) so her face, yellow shirt, blue apron and rantang read
@@ -651,7 +660,7 @@ export function createRenderer(canvas) {
       let fs = 15;
       if (pl && pr) {
         const pw = Math.abs(pr[0] - pl[0]);
-        fs = Math.max(9, Math.min(22, (pw * 0.82) / (s.label.length * 0.62)));
+        fs = Math.max(9, Math.min(s.fontMax || 22, (pw * 0.82) / (s.label.length * 0.62)));
       }
       ctx.save();
       ctx.textAlign = 'center';
