@@ -70,14 +70,20 @@ export function buildMap(seed) {
   // far-east stretch of the main road instead. rot: 0 = faces south,
   // PI = north, PI/2 = east, -PI/2 = west (front toward the road).
   const HOUSE_ROWS = [
-    // Row C — west side of the x=31 road, facing east (3 houses in a row)
-    [28, 4, Math.PI / 2], [28, 10, Math.PI / 2], [28, 16, Math.PI / 2],
-    // Row A east — south side of the y=24 road, facing north (frames the
-    // pasar shot's foreground; far east, clear of the warteg cover)
-    [34, 25, Math.PI], [43, 25, Math.PI],
-    // Row D — east side of the x=15 road, facing west (houses around the
-    // warteg junction, clear of the stall and the cover staging)
-    [17, 12, -Math.PI / 2], [17, 14, -Math.PI / 2],
+    // Row N — north of the pasar, facing south (4 houses side-by-side).
+    // Paddy audit 9.5/10 point 1: the old Row C ran north-south along
+    // the x=31 road, so from the map shot it receded into the trees and
+    // only 2 roofs read whole. An east-west row facing the market street
+    // reads as a neat kampung row from the south camera. Placed west of
+    // the stalls (x 23-29) so their fronts are not hidden behind the
+    // SAYUR/BUAH awnings; x=25 (was 24) so the westernmost house clears
+    // the left frame edge whole.
+    [23, 12, 0], [25, 12, 0], [27, 12, 0], [29, 12, 0],
+    // Row D — east side of the x=15 road, facing west (3 houses around
+    // the warteg junction, clear of the stall and the cover staging).
+    // (A 4th at [17, 18] was dropped: its north row sits on the pasar
+    // spur road y=18, so placement silently skipped it.)
+    [17, 12, -Math.PI / 2], [17, 14, -Math.PI / 2], [17, 16, -Math.PI / 2],
     // Row E — west side of the x=15 road, facing east (between masjid
     // and warteg)
     [12, 10, Math.PI / 2],
@@ -95,12 +101,41 @@ export function buildMap(seed) {
     houses.push({ x, y, w: 2, h: 2, rot, color: houseColors[i % 4] });
     for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) tiles[(y + dy) * MAP_W + x + dx] = T_WALL;
   });
-  // Trees on grass.
+  // Trees on grass — but NEVER in front of a warung/warteg, stall or the
+  // bridge (gomen Dec 25 ~14:43 WIB: "benerin juga letak pohon jangan di
+  // depan warung gitu"). The warteg front (south of the warteg district),
+  // the kelontong front, the market front and the bridge sightline stay
+  // clear so the etalase, the WARTEG/WARUNG signs and the customers read
+  // without a tree in the way. The random scatter is also kept OUT of
+  // the hero sightlines; the neat roadside row below gives the "rapi"
+  // (aligned, like the power poles in the design) instead.
+  const noTree = (x, y) =>
+    (x >= 6 && x <= 15 && y >= 20 && y <= 23) || // warteg front
+    (x >= 27 && x <= 31 && y >= 22 && y <= 25) || // kelontong front
+    (x >= 33 && x <= 45 && y >= 20 && y <= 23) || // market front
+    (x >= 21 && x <= 26 && (y === 28 || y === 29 || y === 34 || y === 35)); // bridge sightline
   for (let i = 0; i < 150; i++) {
     const x = intBetween(rnd, 1, MAP_W - 2);
     const y = intBetween(rnd, 1, MAP_H - 2);
     if (tiles[y * MAP_W + x] !== T_GRASS) continue;
-    trees.push({ x, y, big: rnd() < 0.25 });
+    // Draw `big` BEFORE the exclusion check: the seeded RNG must advance
+    // identically whether the tree is kept or skipped, otherwise every
+    // tree after the first exclusion lands on a different tile (that
+    // silently moved ~10 trees and broke the play test's rush/fishing).
+    const big = rnd() < 0.25;
+    if (noTree(x, y)) continue;
+    trees.push({ x, y, big });
+  }
+  // Neat roadside row (gomen "yang rapi", Dec 25 ~14:43 WIB): trees along
+  // the west side of the x=31 road, evenly spaced like power poles, so
+  // the road edge reads aligned instead of randomly scattered. All four
+  // plots are plain grass, clear of districts, houses, roads and the
+  // kelontong (the gap at y 21-25 is deliberate — no tree in front of
+  // the warung; y=18 is the pasar spur road, so the row steps around it).
+  for (const [x, y] of [[30, 14], [30, 16], [30, 20], [30, 27]]) {
+    if (tiles[y * MAP_W + x] !== T_GRASS) continue;
+    if (trees.some((t) => t.x === x && t.y === y)) continue;
+    trees.push({ x, y, big: false });
   }
   // Decorations (visual only — no tiles change, no collision): flower beds,
   // vegetable gardens, benches, lamps, ponds, haystacks, chicken coops.

@@ -239,11 +239,19 @@ function buildPerson(spec) {
   pushBox(tris, 0, 28, 0, torsoW, 20, torsoD, shirt);
   // Daster flare (Mbak Wulan): the dress flares below the waist + flower
   // dots on the chest, so the daster reads as a dress, not a shirt.
+  // BIG flower pattern (Paddy audit 9.5/10 point 4: the old r=4.5 dots
+  // read as solid pink) — 5 large blooms across the chest + 3 on the
+  // skirt flare, white/yellow/orange against the pink daster, each big
+  // enough to read as a flower at screenshot size.
   if (spec.daster) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
-    const petals = ['#f1c40f', '#ffffff', '#e67e22', '#e84393', '#ffffff'];
+    const petals = ['#ffffff', '#f1c40f', '#e67e22', '#ffffff', '#f1c40f'];
     for (let i = 0; i < 5; i++) {
-      pushBlob(tris, -8 + i * 4, 30 + (i % 2) * 4, torsoD / 2 + 1, 4.5, hexRgb(petals[i]));
+      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 1.5, 6.5, hexRgb(petals[i]));
+    }
+    const skirtPetals = ['#f1c40f', '#ffffff', '#e67e22'];
+    for (let i = 0; i < 3; i++) {
+      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 1.5, 6, hexRgb(skirtPetals[i]));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
@@ -286,20 +294,24 @@ function buildPerson(spec) {
     pushBox(tris, -14.5, 12, 5.5, 10, 3, 1, hexRgb('#222222')); // visor
     pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   } else if (spec.rantang) {
-    // Sari's lunch box, BIG + bright red, held forward of her side so it
-    // reads from the 3/4 camera instead of hiding behind her arm/leg in
-    // the walk pose (Paddy audit 9/10 point 1).
-    pushCyl(tris, -14.5, 11, 6, 8, 5.5, 8, hexRgb('#e74c3c'));
-    pushCyl(tris, -14.5, 16.5, 6, 8, 5.5, 8, hexRgb('#f5f5f5'));
+    // Sari's lunch box: a BIG red BOX with a white lid + handle, held
+    // forward of her side so it reads as a lunchbox (kotak makan) from
+    // the 3/4 camera (Paddy audit 9.5/10 point 3: the old r=8 cylinders
+    // read as a tiny red bucket, ~15px, not a lunchbox). 16 wide x 12
+    // tall x 12 deep, bright red, white lid, dark handle on top.
+    pushBox(tris, -15, 11, 7, 16, 10, 12, hexRgb('#e74c3c'));
+    pushBox(tris, -15, 17.5, 7, 16, 3, 12, hexRgb('#f5f5f5'));
+    pushBox(tris, -15, 20.5, 7, 8, 2, 2, hexRgb('#5a3d26')); // handle
     pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   } else if (spec.basket) {
     // Mbak Wulan carries her shopping basket at her side (visible from
     // the front camera), not on her back where it hides. BIGGER (Paddy
-    // audit 9/10 point 3: the old 12x9 basket + r=3.5 blobs barely read).
-    pushBox(tris, -18, 12, 2, 16, 12, 12, hexRgb('#8a6d4b'));
-    pushBlob(tris, -21, 19, 2, 5, hexRgb('#4e8a3e'));
-    pushBlob(tris, -15, 19, 2, 5, hexRgb('#6fbf4a'));
-    pushBlob(tris, -18, 21, 2, 4.5, hexRgb('#e67e22'));
+    // audit 9.5/10 point 4: the old 16x12 basket + r=5 blobs barely
+    // read) — 20 wide, produce heaped above the rim, held forward.
+    pushBox(tris, -19, 12, 3, 20, 14, 14, hexRgb('#8a6d4b'));
+    pushBlob(tris, -23, 20, 3, 6, hexRgb('#4e8a3e'));
+    pushBlob(tris, -15, 20, 3, 6, hexRgb('#6fbf4a'));
+    pushBlob(tris, -19, 23, 3, 5.5, hexRgb('#e67e22'));
     pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   } else {
     pushBox(tris, -14.5, 15, 0, 7, 4, 7, skin);
@@ -308,9 +320,10 @@ function buildPerson(spec) {
   if (spec.folder) {
     // Pak Bram's folder/map, held flat at his right side — BIGGER and
     // cream with a red band so it reads as a paper map, not a brown
-    // smudge (Paddy audit 9/10 point 3).
-    pushBox(tris, 14.5, 12, 0, 3, 16, 12, hexRgb('#fff8e7'));
-    pushBox(tris, 14.5, 18, 6.2, 3.5, 3, 0.8, hexRgb('#e74c3c')); // red band
+    // smudge (Paddy audit 9.5/10 point 4: the old 3x16 folder read as a
+    // ~13px sliver). 5 thick x 20 tall x 16 wide, held slightly forward.
+    pushBox(tris, 15, 12, 1, 5, 20, 16, hexRgb('#fff8e7'));
+    pushBox(tris, 15, 19, 9.5, 5.5, 4, 1, hexRgb('#e74c3c')); // red band
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning
@@ -521,7 +534,13 @@ function buildStatic(map) {
     // anything below y~45 at the counter is occluded). A wooden shelf at
     // the back of the counter lifts the hero dishes to y 53-76, above the
     // sight line over the queue's heads.
-    pushBox(objects, ccx, 58, ccz - 16, 220, 10, 20, hexRgb('#8a6d4b'));
+    // Raised etalase shelf, HIGHER (Paddy audit 9.5/10 point 2: at y 53
+    // the food barely cleared the queue's heads) — shelf top now y=73,
+    // so every dish clears the customers' 80-unit heads, with two small
+    // support brackets so the shelf does not float.
+    pushBox(objects, ccx, 68, ccz - 16, 220, 10, 20, hexRgb('#8a6d4b'));
+    pushBox(objects, ccx - 90, 42, ccz - 16, 6, 42, 6, hexRgb('#6b4a2f'));
+    pushBox(objects, ccx + 90, 42, ccz - 16, 6, 42, 6, hexRgb('#6b4a2f'));
     // Food trays, BIG and unmistakably food-shaped (Uchul correction:
     // "Nasi/Sayur bentuk makanan, bukan orang") — a wide rice bowl with a
     // white rice dome, a leafy vegetable basket, four smaller dishes, and
@@ -529,36 +548,41 @@ function buildStatic(map) {
     // read as tiny dots / little people at screenshot size.
     // Roblox hero food on the raised shelf (from the Roblox package): a
     // real nasi plate (rice dome + chicken + egg) and a sayur basket
-    // (leafy greens), so the food reads as food, not dots — scale 22,
-    // base on the shelf top (y=53). Ayam + es teh have no Roblox GLB in
+    // (leafy greens), so the food reads as food, not dots — scale 26
+    // (was 22), base on the shelf top (y=73). Ayam + es teh have no Roblox GLB in
     // the package, so they are built procedural in the same chunky
     // Roblox style: a tray of brown drumsticks and an orange iced-tea
     // glass with a straw.
-    instanceRoblox(objects, 'nasi_roblox', ccx - 88, ccz - 16, 0, 22, 63);
-    instanceRoblox(objects, 'sayur_roblox', ccx - 52, ccz - 16, 0, 22, 63);
-    // Ayam goreng: a tray with three brown drumsticks + white bones.
-    pushBox(objects, ccx - 14, 65, ccz - 16, 38, 4, 24, hexRgb('#f5efe0'));
-    pushBlob(objects, ccx - 26, 71, ccz - 16, 7, hexRgb('#8a5a3c'));
-    pushBlob(objects, ccx - 14, 71, ccz - 16, 7, hexRgb('#7d4a2c'));
-    pushBlob(objects, ccx - 2, 71, ccz - 16, 7, hexRgb('#8a5a3c'));
-    pushCyl(objects, ccx - 26, 71, ccz - 8, 2.5, 8, 6, hexRgb('#f5efe0')); // bone
-    pushCyl(objects, ccx - 2, 71, ccz - 8, 2.5, 8, 6, hexRgb('#f5efe0')); // bone
-    // Es teh: an orange-brown iced-tea glass with ice + a red straw.
-    pushCyl(objects, ccx + 28, 74, ccz - 16, 10, 22, 10, hexRgb('#e67e22'));
-    pushCyl(objects, ccx + 28, 84, ccz - 16, 8, 3, 10, hexRgb('#f5efe0')); // ice
-    pushCyl(objects, ccx + 32, 88, ccz - 16, 2, 14, 6, hexRgb('#e74c3c')); // straw
-    // Four smaller dishes: orange sayur lodeh, yellow tempe, red sambal,
-    // brown ayam — each a bowl + a coloured food mound.
+    instanceRoblox(objects, 'nasi_roblox', ccx - 88, ccz - 16, 0, 26, 73);
+    instanceRoblox(objects, 'sayur_roblox', ccx - 52, ccz - 16, 0, 26, 73);
+    // Ayam goreng: a BIGGER tray with three brown drumsticks + white bones.
+    pushBox(objects, ccx - 14, 75, ccz - 16, 46, 4, 26, hexRgb('#f5efe0'));
+    pushBlob(objects, ccx - 28, 81, ccz - 16, 9, hexRgb('#8a5a3c'));
+    pushBlob(objects, ccx - 14, 81, ccz - 16, 9, hexRgb('#7d4a2c'));
+    pushBlob(objects, ccx, 81, ccz - 16, 9, hexRgb('#8a5a3c'));
+    pushCyl(objects, ccx - 28, 81, ccz - 6, 2.5, 9, 6, hexRgb('#f5efe0')); // bone
+    pushCyl(objects, ccx, 81, ccz - 6, 2.5, 9, 6, hexRgb('#f5efe0')); // bone
+    // Es teh: a BIGGER orange-brown iced-tea glass with ice + a red straw.
+    pushCyl(objects, ccx + 28, 87, ccz - 16, 12, 28, 10, hexRgb('#e67e22'));
+    pushCyl(objects, ccx + 28, 99, ccz - 16, 10, 3, 10, hexRgb('#f5efe0')); // ice
+    pushCyl(objects, ccx + 33, 103, ccz - 16, 2, 16, 6, hexRgb('#e74c3c')); // straw
+    // Rice pot at the right end, ON the shelf (was on the counter top
+    // where the queue hid it): brown pot with a white rice dome
+    // overflowing the top, so "nasi" reads even from a distance.
+    pushCyl(objects, ccx + 98, 79, ccz - 16, 12, 12, 8, hexRgb('#5a3d26'));
+    pushBlob(objects, ccx + 98, 87, ccz - 16, 9, hexRgb('#fff8e7'));
+    // Front ledge + four smaller dishes: orange sayur lodeh, yellow
+    // tempe, red sambal, brown ayam — each a bowl + a coloured food
+    // mound. They used to sit on the counter top (y=26) where the
+    // customers hid them; now they ride a front ledge at y=72, above
+    // the queue's heads, in front of the big dishes.
+    pushBox(objects, ccx, 68, ccz + 2, 220, 8, 16, hexRgb('#8a6d4b'));
     const foods = ['#e67e22', '#f1c40f', '#e74c3c', '#8a5a3c'];
     for (let i = 0; i < 4; i++) {
-      const fx = ccx - 14 + i * 28;
-      pushCyl(objects, fx, 26, ccz, 12, 7, 8, hexRgb('#f5efe0')); // bowl
-      pushBlob(objects, fx, 32, ccz, 8, hexRgb(foods[i])); // food mound
+      const fx = ccx - 70 + i * 46;
+      pushCyl(objects, fx, 76, ccz + 2, 14, 8, 8, hexRgb('#f5efe0')); // bowl
+      pushBlob(objects, fx, 83, ccz + 2, 10, hexRgb(foods[i])); // food mound
     }
-    // Rice pot at the right end: brown pot with a white rice dome
-    // overflowing the top, so "nasi" reads even from a distance.
-    pushCyl(objects, ccx + 98, 28, ccz, 11, 12, 8, hexRgb('#5a3d26'));
-    pushBlob(objects, ccx + 98, 36, ccz, 8, hexRgb('#fff8e7'));
     shadows.push({ x: ccx, z: ccz, w: 230, d: 34 });
   }
   // Mosque (Roblox hero landmark, scale 26: 12.09u wide -> 314u, 7.43u
@@ -750,6 +774,15 @@ function buildStatic(map) {
   // Dec 25: warung_kelontong_roblox from Paddy.
   instanceRoblox(objects, 'warung_kelontong_roblox', 928, 692, 0, 20);
   shadows.push({ x: 928, z: 692, w: 173, d: 144 });
+  // WARUNG fascia: the GLB's 3D block letters render MIRRORED from the
+  // hero camera (Paddy audit 9.5/10 point 3 — the sign reads as a
+  // reversed "WARUNG" in shot 3) — cover them with a flat dark-blue
+  // panel (measured letters local x -2.11..2.10, y 3.54..4.26,
+  // z 1.82..1.89 -> game x 886..970, y 70.8..85.2, z 728.4..729.8) and
+  // a flat canvas sign in a clean font, which always reads (same fix
+  // as the WARTEG and POS RONDA fascias in round 4).
+  pushBox(objects, 928, 78, 731, 92, 18, 2, hexRgb('#00245b'));
+  signs.push({ x: 928, y: 78, z: 733, halfW: 42, label: 'WARUNG', labelEn: 'GROCERY SHOP', fontMax: 20 });
   // Trees (skip inside districts).
   map.trees.forEach((tr, i) => {
     if (inDistrict(tr.x, tr.y)) return;

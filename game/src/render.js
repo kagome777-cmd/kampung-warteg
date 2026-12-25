@@ -215,8 +215,12 @@ export function createRenderer(canvas) {
   function drawMinimap(world, view) {
     const mw = 168;
     const mh = Math.round((168 * MAP_H) / MAP_W);
-    const mx = canvas.width - mw - 12;
-    const my = 100;
+    // Bottom-left corner (bridge-dusk shot only): the top-right minimap
+    // covered the SAYUR/BUAH signs and Wulan's label (Paddy audit 9.5/10
+    // point 3). The bottom-left foreground is empty grass/dirt path.
+    const bl = view.minimapCorner === 'bl';
+    const mx = bl ? 12 : canvas.width - mw - 12;
+    const my = bl ? canvas.height - mh - 12 : 100;
     const sx = mw / (MAP_W * TILE);
     const sy = mh / (MAP_H * TILE);
     ctx.save();
@@ -278,6 +282,10 @@ export function createRenderer(canvas) {
   }
 
   function draw(view, screen, t) {
+    // Perf probe hook (read by tools/fps-probe.mjs): rolling average of
+    // the draw() wall time, so the FPS work can be measured directly
+    // instead of via the noisy headless rAF rate.
+    const t0 = performance.now();
     const { world, neighbours, customers, toasts, fishing } = view;
     const { map, state, player } = world;
     const W = canvas.width, H = canvas.height;
@@ -286,6 +294,16 @@ export function createRenderer(canvas) {
     // the buildings, so kerudung/apron/peci/sash read at screenshot size
     // instead of the whole neighbour collapsing into one coloured block
     // (Paddy audit 8.5/10: "karakter masih terbaca balok berwarna").
+    // Locked character scale (design: adult 1.7 units; house 7 wide, roof
+    // peak 4.5 — so 1 unit = 20 game units via the Roblox house GLB at
+    // scale 20, 8.02u -> 160u). buildPerson is ~56 units tall, so
+    // 1.7u = 34 game units -> PERSON_SCALE 0.60. Gomen correction Dec 25
+    // ~14:41 WIB ("itu karaktenya kegedean"): rounds 2-4 enlarged the
+    // character (1.15x base, 1.25x charScale in shots = 1.44x, ~81 units,
+    // as tall as a house) for readability. Readability now comes from
+    // the 3/4 camera + staging, NOT from enlarging the character.
+    // charScale (view) stays 1 in shots and live play.
+    const PERSON_SCALE = 0.60;
     const cs = view.charScale || 1;
     const light = daylight(state.clock);
     const hour = hourOf(state.clock);
@@ -388,9 +406,11 @@ export function createRenderer(canvas) {
       };
       const tris = personFor(spec);
       const px = n.tx * TILE + 16, pz = n.ty * TILE + 16;
-      const sc = (st.scale || 1.15) * cs;
+      // st.scale is a RELATIVE variety factor (1.15 = normal adult, twins
+      // 0.98 shorter); normalise it to the locked PERSON_SCALE above.
+      const sc = ((st.scale || 1.15) / 1.15) * PERSON_SCALE * cs;
       placePerson(dyn, tris, px, pz, 0, sc);
-      dynShadows.push({ x: px, z: pz, w: 30, d: 18 });
+      dynShadows.push({ x: px, z: pz, w: 16, d: 9 });
       nameSpots.push({ x: px, y: 56 * sc + 6, z: pz, name: n.name });
     }
     // Rush customers (face south, toward the counter/camera). Give each a
@@ -412,9 +432,9 @@ export function createRenderer(canvas) {
           headband: a.headband || null, strawHat: !!a.strawHat,
           phase: 0, moving: false,
         });
-        placePerson(dyn, tris, c.x, c.y, 0, 1.15 * cs);
-        dynShadows.push({ x: c.x, z: c.y, w: 30, d: 18 });
-        bubbleSpots.push({ x: c.x, y: 56 * 1.15 * cs + 8, z: c.y, short: c.short || '?', patience: c.patience });
+        placePerson(dyn, tris, c.x, c.y, 0, PERSON_SCALE * cs);
+        dynShadows.push({ x: c.x, z: c.y, w: 16, d: 9 });
+        bubbleSpots.push({ x: c.x, y: 56 * PERSON_SCALE * cs + 8, z: c.y, short: c.short || '?', patience: c.patience });
       }
     }
     // Player Sari (design: yellow shirt, jeans, ponytail, blue apron at
@@ -443,12 +463,12 @@ export function createRenderer(canvas) {
         // handlebars all read instead of a flat side profile.
         const bikeRot = view.bikeRotY != null ? view.bikeRotY : (player.dir >= 0 ? 0 : Math.PI);
         placeBike(dyn, player.x, player.y, bikeRot, 2.2, groundY);
-        placePerson(dyn, tris, player.x, player.y, bikeRot + Math.PI / 2, 1.15 * cs, groundY + 6);
+        placePerson(dyn, tris, player.x, player.y, bikeRot + Math.PI / 2, PERSON_SCALE * cs, groundY + 6);
       } else {
-        placePerson(dyn, tris, player.x, player.y, rotY, 1.15 * cs, groundY);
+        placePerson(dyn, tris, player.x, player.y, rotY, PERSON_SCALE * cs, groundY);
       }
-      dynShadows.push({ x: player.x, z: player.y, w: 30, d: 18 });
-      nameSpots.push({ x: player.x, y: 56 * 1.15 * cs + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
+      dynShadows.push({ x: player.x, z: player.y, w: 16, d: 9 });
+      nameSpots.push({ x: player.x, y: 56 * PERSON_SCALE * cs + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
     }
     // Parked motorbike (Uchul correction: "Sari tanpa motor/sepeda") —
     // staged shots where Sari is on foot (rush, ronda-night) park her bike
@@ -778,6 +798,10 @@ export function createRenderer(canvas) {
     }
     drawMinimap(world, view);
     drawFishingBar(fishing);
+    const dt = performance.now() - t0;
+    window.__wartegFps = window.__wartegFps || {};
+    window.__wartegFps.drawMs = window.__wartegFps.drawMs == null
+      ? dt : window.__wartegFps.drawMs * 0.9 + dt * 0.1;
   }
 
   return { draw, resize, cameraFor, pickGround };
