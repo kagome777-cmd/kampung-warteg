@@ -744,7 +744,7 @@ function runShot(name) {
   function paint() {
     updateHUD();
     renderer.draw(
-      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing, camZoom: G.camZoom, charScale: G.charScale, bikeRotY: G.bikeRotY, parkedBike: G.parkedBike },
+      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing, camZoom: G.camZoom, charScale: G.charScale, bikeRotY: G.bikeRotY, parkedBike: G.parkedBike, playerRotY: G.playerRotY },
       G.screen,
       G.time,
     );
@@ -752,7 +752,12 @@ function runShot(name) {
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
   }
-  requestAnimationFrame(paint);
+  // Wait for the self-hosted Poppins webfont before the first paint, so
+  // the canvas text (HUD chips, signs, name labels) is drawn in Poppins
+  // in the screenshots. document.fonts.ready resolves even if a font
+  // fails to load, so a missing font can never stall the shot.
+  const fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+  fontsReady.then(() => requestAnimationFrame(paint));
 }
 
 function runGame() {

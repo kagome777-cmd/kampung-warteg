@@ -1,13 +1,16 @@
 // 3D low-poly renderer for Kampung Warteg — software 3D on the 2D canvas.
 // Same interface as the old 2D renderer: createRenderer(canvas) returns
 // { draw, resize, cameraFor }. Game logic is untouched; only the painting
-// changes. All art is procedural (boxes/prisms/cylinders) plus Sculta GLB
-// meshes (game/src/assets3d.js) — no image files, no WebGL, no network.
+// changes. All art is procedural (boxes/prisms/cylinders) plus Roblox GLB
+// meshes (game/src/assets-roblox.js, ts23d output) for the hero buildings
+// and food, plus Sculta GLB meshes (game/src/assets3d.js) for the mosque,
+// workshop, trees and decor — no image files, no WebGL, no network.
 //
-// Style lock (see STYLE-LOCK-3D.md): A Short Hike / Townscaper feel — cozy,
-// bright, charming. Perspective follow camera, south of the player looking
-// north (building fronts + signs face south). Warm sun + cool fill, flat
-// shading, one shared palette, silhouette-first low-poly.
+// Style lock (see STYLE-LOCK-3D.md): Roblox block style (user decision
+// Dec 25) — big square heads, chunky block limbs, bright flat colours,
+// large readable accessories. Perspective follow camera, south of the
+// player looking north (building fronts + signs face south). Warm sun +
+// cool fill, flat shading, one shared palette, silhouette-first low-poly.
 import {
   TILE, MAP_W, MAP_H, DISTRICTS, RIVER,
 } from './config.js';
@@ -16,6 +19,7 @@ import {
 } from './world.js';
 import { clockText, daylight, hourOf } from './world.js';
 import { ASSETS } from './assets3d.js';
+import { ASSETS_ROBLOX } from './assets-roblox.js';
 
 // ---------- palette (shared, from the 2D game) ----------
 const PAL = {
@@ -179,9 +183,34 @@ function instanceAsset(tris, name, x, z, rotY = 0, s = 1) {
   }
 }
 
-// ---------- procedural human characters (Paddy: Sculta is weak for these) ----------
+// ---------- Roblox asset instancing (ts23d GLB, user decision Dec 25) ----------
+// Same contract as instanceAsset, plus yOff (hero food sits on the warteg
+// counter, not on the ground). Roblox meshes come from assets-roblox.js
+// (tools/roblox2js.mjs + tools/roblox-variants.mjs): Y-up, front +Z/south,
+// base at y=0, centred on the origin in X/Z.
+function instanceRoblox(tris, name, x, z, rotY = 0, s = 1, yOff = 0) {
+  const mesh = ASSETS_ROBLOX[name];
+  if (!mesh) return;
+  const c = Math.cos(rotY), sn = Math.sin(rotY);
+  for (const t of mesh.tris) {
+    const p = [];
+    for (let i = 0; i < 3; i++) {
+      let lx = t[i * 3] * s, ly = t[i * 3 + 1] * s, lz = t[i * 3 + 2] * s;
+      const wx = lx * c + lz * sn;
+      const wz = -lx * sn + lz * c;
+      p.push([wx + x, ly + yOff, wz + z]);
+    }
+    pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]], true);
+  }
+}
 // Local space: origin at ground centre, facing +Z (south, toward camera).
-// Height ~48 units. Returns tris in local coords; caller translates/rotates.
+// Roblox block style (user decision Dec 25 ~13:14 WIB): big square head,
+// chunky block limbs, bright flat colours, large readable accessories.
+// Height ~56 units. Returns tris in local coords; caller translates/rotates.
+// Spec fields: shirt/skin/hair/pants/phase/moving, plus accessories —
+// apron (+apronColor), ponytail, sanggul, mustache, sarong, helmetInHand,
+// slingBag, daster, tie, folder, fishingRod, rantang, reversedCap, full
+// (fuller body), kerudung, peci, cap, headband, strawHat, sash, basket.
 function buildPerson(spec) {
   const tris = [];
   const shirt = hexRgb(spec.shirt || '#c0392b');
@@ -190,72 +219,142 @@ function buildPerson(spec) {
   const pants = hexRgb(spec.pants || '#3a3a4a');
   const phase = spec.phase || 0; // walk phase
   const swing = spec.moving ? Math.sin(phase) * 0.5 : 0;
-  // Legs (pivot at hip y=18, swing forward/back).
-  pushBox(tris, -4.5, 9, 0, 7, 18, 7, pants, swing, [-4.5, 18, 0]);
-  pushBox(tris, 4.5, 9, 0, 7, 18, 7, pants, -swing, [4.5, 18, 0]);
-  // Torso.
-  pushBox(tris, 0, 27, 0, 20, 20, 12, shirt);
-  // Apron (Sari): thinner cream box on the front of the torso.
-  if (spec.apron) pushBox(tris, 0, 26, 6.5, 16, 16, 2, hexRgb('#fff8e7'));
-  // Accessories (Paddy audit 8/10: "karakter balok seragam" — every
-  // neighbour needs a distinct silhouette, per the pixel references in the
-  // asset SOP: head coverings, aprons, hats, sashes, baskets).
+  const torsoW = spec.full ? 24 : 22;
+  const torsoD = spec.full ? 14 : 13;
+  // Legs (chunky blocks, pivot at hip y=18, swing forward/back) — or a
+  // checkered sarong (Pak RT) instead of trousers.
+  if (spec.sarong) {
+    const sr = hexRgb(spec.sarong);
+    pushBox(tris, 0, 11, 0, 20, 18, 13, sr); // sarong skirt, waist to ankle
+    pushBox(tris, 0, 5, 0, 21, 3, 14, hexRgb('#2c3e70')); // check band
+    pushBox(tris, 0, 12, 6.8, 2, 14, 1, hexRgb('#2c3e70')); // front stripe
+    pushBox(tris, -6, 11, 6.8, 2, 14, 1, hexRgb('#2c3e70'));
+    pushBox(tris, 6, 11, 6.8, 2, 14, 1, hexRgb('#2c3e70'));
+  } else {
+    pushBox(tris, -4.5, 9, 0, 8, 18, 8, pants, swing, [-4.5, 18, 0]);
+    pushBox(tris, 4.5, 9, 0, 8, 18, 8, pants, -swing, [4.5, 18, 0]);
+  }
+  // Torso (chunky block).
+  pushBox(tris, 0, 28, 0, torsoW, 20, torsoD, shirt);
+  // Daster flare (Mbak Wulan): the dress flares below the waist + flower
+  // dots on the chest, so the daster reads as a dress, not a shirt.
+  if (spec.daster) {
+    pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
+    const petals = ['#f1c40f', '#ffffff', '#e67e22'];
+    for (let i = 0; i < 3; i++) {
+      pushBlob(tris, -6 + i * 6, 30 + (i % 2) * 4, torsoD / 2 + 1, 2.5, hexRgb(petals[i]));
+    }
+  }
+  // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
+  if (spec.apron) {
+    pushBox(tris, 0, 28, torsoD / 2 + 0.5, spec.full ? 18 : 16, 16, 2, hexRgb(spec.apronColor || '#fff8e7'));
+  }
+  // Tie down the front (Pak Bram).
+  if (spec.tie) pushBox(tris, 0, 29, torsoD / 2 + 1, 4, 14, 1, hexRgb(spec.tie));
+  // Sling-bag strap (diagonal quad across the chest) + bag at the left hip.
+  if (spec.slingBag) {
+    pushQuad(tris, [10, 37, torsoD / 2 + 1.2], [-10, 21, torsoD / 2 + 1.2], [-10, 24, torsoD / 2 + 1.2], [10, 40, torsoD / 2 + 1.2], hexRgb('#5a3d26'));
+    pushBox(tris, -13, 18, 0, 8, 10, 5, hexRgb('#6b4a2f'));
+  }
+  // Accessories (Paddy audit 8.5/10: "karakter balok seragam" — every
+  // neighbour needs a distinct silhouette, per the design file: ponytail,
+  // sanggul, peci + sarong + mustache, helmet in hand, basket, daster,
+  // caping + fishing rod, tie + folder).
   if (spec.headband) {
     // Sports headband wrapping the forehead (twins at the field).
-    pushBox(tris, 0, 48, 0, 15.5, 3, 13.5, hexRgb(spec.headband));
+    pushBox(tris, 0, 49, 0, 17.5, 3, 15.5, hexRgb(spec.headband));
   }
   if (spec.strawHat) {
-    // Wide-brim fishing hat (Pakde Karso): flat brim + low crown.
-    pushCyl(tris, 0, 52.5, 0, 12, 2, 8, hexRgb('#d9a441'));
-    pushCone(tris, 0, 55, 0, 7, 6, 8, hexRgb('#c08a2e'));
+    // Wide-brim fishing hat / caping (Pakde Karso): flat brim + low crown.
+    pushCyl(tris, 0, 55.5, 0, 13, 2, 8, hexRgb('#d9a441'));
+    pushCone(tris, 0, 58, 0, 8, 6, 8, hexRgb('#c08a2e'));
   }
   if (spec.sash) {
-    // Waist belt + shoulder strap (Pak RT): reads as a formal sash.
+    // Waist belt + shoulder strap (kept for compat; not used in the design).
     const s = hexRgb(spec.sash);
-    pushBox(tris, 0, 20, 0, 21, 3, 13, s); // belt
-    pushBox(tris, -6, 28, 6.5, 4, 18, 2, s); // strap over the right shoulder
+    pushBox(tris, 0, 20, 0, 23, 3, 14, s); // belt
+    pushBox(tris, -6, 28, 7, 4, 18, 2, s); // strap over the right shoulder
   }
-  if (spec.basket) {
-    // Veg basket on the back (Mbak Wulan): brown box + green produce.
-    pushBox(tris, 0, 30, -8.5, 16, 12, 6, hexRgb('#8a6d4b'));
-    pushBlob(tris, -4, 38, -8.5, 3.5, hexRgb('#4e8a3e'));
-    pushBlob(tris, 3, 38, -8.5, 3.5, hexRgb('#6fbf4a'));
-    pushBlob(tris, 0, 39, -8.5, 3, hexRgb('#e67e22'));
+  // Arms (chunky, pivot at shoulder y=35, swing opposite to the legs).
+  pushBox(tris, -14.5, 26, 0, 7, 18, 7, shirt, -swing, [-14.5, 35, 0]);
+  pushBox(tris, 14.5, 26, 0, 7, 18, 7, shirt, swing, [14.5, 35, 0]);
+  // Hands — or what the hands hold.
+  if (spec.helmetInHand) {
+    // Dimas holds his green ojek helmet in his left hand (not worn).
+    pushBox(tris, -14.5, 12, 0, 10, 8, 10, hexRgb(spec.helmetInHand));
+    pushBox(tris, -14.5, 12, 5.5, 10, 3, 1, hexRgb('#222222')); // visor
+    pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
+  } else if (spec.rantang) {
+    // Sari's lunch box, SMALL (Paddy: the GLB rantang reaches the ground).
+    pushCyl(tris, -14.5, 11, 0, 4, 3.5, 8, hexRgb('#c0392b'));
+    pushCyl(tris, -14.5, 14.5, 0, 4, 3.5, 8, hexRgb('#f5f5f5'));
+    pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
+  } else if (spec.basket) {
+    // Mbak Wulan carries her shopping basket at her side (visible from
+    // the front camera), not on her back where it hides.
+    pushBox(tris, -18, 12, 2, 12, 9, 9, hexRgb('#8a6d4b'));
+    pushBlob(tris, -20, 18, 2, 3.5, hexRgb('#4e8a3e'));
+    pushBlob(tris, -16, 18, 2, 3.5, hexRgb('#6fbf4a'));
+    pushBlob(tris, -18, 19, 2, 3, hexRgb('#e67e22'));
+    pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
+  } else {
+    pushBox(tris, -14.5, 15, 0, 7, 4, 7, skin);
+    pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   }
-  // Arms (pivot at shoulder y=35, swing opposite to the legs).
-  pushBox(tris, -13, 25, 0, 5, 18, 5, shirt, -swing, [-13, 35, 0]);
-  pushBox(tris, 13, 25, 0, 5, 18, 5, shirt, swing, [13, 35, 0]);
-  // Hands.
-  pushBox(tris, -13, 15, 0, 5, 4, 5, skin);
-  pushBox(tris, 13, 15, 0, 5, 4, 5, skin);
-  // Head.
-  pushBox(tris, 0, 43, 0, 14, 14, 12, skin);
-  // Face: eyes + mouth as small dark boxes proud of the front face.
+  if (spec.folder) {
+    // Pak Bram's folder, held flat at his right side.
+    pushBox(tris, 14.5, 12, 0, 2, 13, 10, hexRgb('#8a6d4b'));
+  }
+  if (spec.fishingRod) {
+    // Pakde Karso's rod: a long thin pole in his right hand, leaning
+    // forward toward the camera so it reads at screenshot size.
+    pushBox(tris, 14.5, 32, 0, 2, 40, 2, hexRgb('#5a3d26'), 0.35, [14.5, 15, 0]);
+  }
+  // Head (big Roblox square head) + straight-line mouth.
+  pushBox(tris, 0, 46, 0, 17, 17, 15, skin);
+  // Face: dot eyes + straight-line mouth, proud of the front face.
   const dark = hexRgb('#222222');
-  pushBox(tris, -3.5, 45, 6.5, 2.5, 3, 1, dark);
-  pushBox(tris, 3.5, 45, 6.5, 2.5, 3, 1, dark);
-  pushBox(tris, 0, 39.5, 6.5, 4, 1.5, 1, dark);
+  pushBox(tris, -4, 48, 7.8, 2.5, 3, 1, dark);
+  pushBox(tris, 4, 48, 7.8, 2.5, 3, 1, dark);
+  pushBox(tris, 0, 42.5, 7.8, 5, 1.5, 1, dark);
+  // Mustache under the nose (Pak RT).
+  if (spec.mustache) pushBox(tris, 0, 44.5, 7.8, 9, 2, 1, dark);
   // Hair / head coverings.
   if (spec.kerudung) {
     // Veil: cap on top + side drapes + back drape + shoulder drape, framing
     // the face (never covering it).
     const v = hexRgb(spec.kerudung);
-    pushBox(tris, 0, 51, 0, 16, 5, 14, v); // cap
-    pushBox(tris, -8, 43, 0, 2.5, 14, 13, v); // left drape
-    pushBox(tris, 8, 43, 0, 2.5, 14, 13, v); // right drape
-    pushBox(tris, 0, 43, -6.5, 16, 14, 2.5, v); // back drape
-    pushBox(tris, 0, 36, 1, 22, 4, 14, v); // shoulder drape
+    pushBox(tris, 0, 54, 0, 19, 5, 17, v); // cap
+    pushBox(tris, -9, 46, 0, 2.5, 16, 15, v); // left drape
+    pushBox(tris, 9, 46, 0, 2.5, 16, 15, v); // right drape
+    pushBox(tris, 0, 46, -7.5, 19, 16, 2.5, v); // back drape
+    pushBox(tris, 0, 38, 1, 24, 4, 16, v); // shoulder drape
   } else if (spec.peci) {
-    // Black peci cap.
-    pushBox(tris, 0, 51.5, 0, 10, 4, 10, hexRgb('#1a1a1a'));
+    // Black peci cap (Pak RT).
+    pushBox(tris, 0, 55, 0, 11, 4, 11, hexRgb('#1a1a1a'));
   } else if (spec.cap) {
     // Workshop cap with a brim.
-    pushBox(tris, 0, 51.5, 0, 13, 4, 12, hexRgb(spec.cap));
-    pushBox(tris, 0, 50, 8, 12, 2, 5, hexRgb(spec.cap));
+    pushBox(tris, 0, 55, 0, 15, 4, 14, hexRgb(spec.cap));
+    pushBox(tris, 0, 53, 9, 14, 2, 5, hexRgb(spec.cap));
+  } else if (spec.reversedCap) {
+    // Cap worn backwards (one of the twins): brim at the back.
+    pushBox(tris, 0, 55, 0, 15, 4, 14, hexRgb(spec.reversedCap));
+    pushBox(tris, 0, 53, -9, 14, 2, 5, hexRgb(spec.reversedCap));
   } else {
     // Hair: cap + back.
-    pushBox(tris, 0, 51, 0, 15, 5, 13, hair);
-    pushBox(tris, 0, 46, -6, 15, 8, 2.5, hair);
+    pushBox(tris, 0, 54, 0, 18, 5, 16, hair);
+    pushBox(tris, 0, 48, -7, 18, 9, 2.5, hair);
+  }
+  // Ponytail (Sari): hair tied back, hanging down behind the shoulders.
+  if (spec.ponytail) {
+    pushBox(tris, 0, 54, 0, 18, 5, 16, hair); // hair cap
+    pushBox(tris, 0, 44, -8.5, 6, 16, 3, hair); // tail down the back
+    pushBlob(tris, 0, 35, -8.5, 3, hair); // tail tip
+  }
+  // Sanggul (Bu Tini): hair bun on top-back of the head.
+  if (spec.sanggul) {
+    pushBox(tris, 0, 54, 0, 18, 5, 16, hair); // hair cap
+    pushBox(tris, 0, 57, -3, 8, 5, 7, hair); // bun
   }
   return tris;
 }
@@ -305,7 +404,7 @@ function buildBike() {
 }
 const BIKE_TRIS = buildBike();
 
-export { PAL, pushTri, pushQuad, pushBox, pushPrismRoof, pushCyl, pushCone, pushBlob, instanceAsset, buildPerson, placePerson, BIKE_TRIS };
+export { PAL, pushTri, pushQuad, pushBox, pushPrismRoof, pushCyl, pushCone, pushBlob, instanceAsset, instanceRoblox, buildPerson, placePerson, BIKE_TRIS };
 
 // ---------- static scene ----------
 // Build once per map seed: ground, roads, river, bridge, district floors,
@@ -324,13 +423,13 @@ function inDistrict(x, y) {
   return null;
 }
 const HOUSE_VARIANT = {
-  '#c96f4a': 'house_a', '#7d9b6a': 'house_b', '#b5533c': 'house_c', '#8a6d4b': 'house_d',
+  '#c96f4a': 'rumah_a', '#7d9b6a': 'rumah_b', '#b5533c': 'rumah_c', '#8a6d4b': 'rumah_d',
 };
 const STALLS = [
-  { name: 'stall_sayur', label: 'SAYUR', labelEn: 'VEGETABLES' },
-  { name: 'stall_buah', label: 'BUAH', labelEn: 'FRUIT' },
-  { name: 'stall_ikan', label: 'IKAN', labelEn: 'FISH' },
-  { name: 'stall_bumbu', label: 'BUMBU', labelEn: 'SPICES' },
+  { name: 'stall_sayur', roblox: 'lapak_pasar_roblox', label: 'SAYUR', labelEn: 'VEGETABLES' },
+  { name: 'stall_buah', roblox: 'lapak_buah', label: 'BUAH', labelEn: 'FRUIT' },
+  { name: 'stall_ikan', roblox: 'lapak_ikan', label: 'IKAN', labelEn: 'FISH' },
+  { name: 'stall_bumbu', roblox: 'lapak_bumbu', label: 'BUMBU', labelEn: 'SPICES' },
 ];
 
 function buildStatic(map) {
@@ -378,9 +477,21 @@ function buildStatic(map) {
   }
   const dc = (id) => DISTRICTS.find((d) => d.id === id);
   const centre = (d) => [(d.x + d.w / 2) * TILE, (d.y + d.h / 2) * TILE];
-  // Warteg (full scale — the heart of the kampung).
+  // Warteg (Roblox hero object, scale 26: 10.82u wide -> 281u, 5.84u tall
+  // -> 152u — the red gable roof + etalase + tables replace the Sculta
+  // warteg whose big empty grey roof Paddy flagged in shot 1). NO canvas
+  // sign: the GLB already carries big 3D "WARTEG" letters on the fascia,
+  // and the old overlay board sat in the middle of the frame covering
+  // Sari and Bu Tini.
   let [cx, cz] = centre(dc('warteg'));
-  building('warteg', cx, cz, 1.0, [0, -110, 120, 100], 'WARTEG', 'WARTEG STALL');
+  instanceRoblox(objects, 'warteg_roblox', cx, cz, 0, 26);
+  shadows.push({ x: cx, z: cz, w: 293, d: 204 });
+  // Hanging lamps under the front eaves (warm at night — shot 4's "lampu
+  // warteg menyala" and the rush cover's evening glow).
+  for (const lx of [-60, 60]) {
+    pushBlob(objects, cx + lx, 62, cz + 100, 5, hexRgb('#ffd76a'));
+    glow.push({ x: cx + lx, y: 62, z: cz + 100 });
+  }
   // Serving counter in front of the stall (Paddy audit 8.5/10: "makanan
   // di counter tidak terlihat") — a low wooden counter south of the stall
   // front with colourful food trays on top, so the rush cover shows the
@@ -394,15 +505,12 @@ function buildStatic(map) {
     // white rice dome, a leafy vegetable basket, four smaller dishes, and
     // a rice pot overflowing at the end. The old r=9 bowls + r=6 mounds
     // read as tiny dots / little people at screenshot size.
-    // Rice bowl: wide shallow bowl + white dome mound.
-    pushCyl(objects, ccx - 88, 26, ccz, 13, 7, 8, hexRgb('#f5efe0'));
-    pushBlob(objects, ccx - 88, 32, ccz, 9, hexRgb('#fff8e7')); // rice dome
-    pushBlob(objects, ccx - 88, 36, ccz, 5, hexRgb('#ffffff'));
-    // Vegetable basket: brown basket + leafy green pile.
-    pushCyl(objects, ccx - 52, 26, ccz, 12, 7, 8, hexRgb('#8a6d4b'));
-    pushBlob(objects, ccx - 56, 32, ccz, 6, hexRgb('#27ae60'));
-    pushBlob(objects, ccx - 48, 32, ccz, 6, hexRgb('#2ecc71'));
-    pushBlob(objects, ccx - 52, 36, ccz, 5, hexRgb('#1e8449'));
+    // Roblox hero food on the counter (from the Roblox package): a real
+    // nasi plate (rice dome + chicken + egg) and a sayur basket (leafy
+    // greens), so the food reads as food, not dots — scale 20, base on
+    // the counter top (y=22).
+    instanceRoblox(objects, 'nasi_roblox', ccx - 88, ccz, 0, 20, 22);
+    instanceRoblox(objects, 'sayur_roblox', ccx - 52, ccz, 0, 20, 22);
     // Four smaller dishes: orange sayur lodeh, yellow tempe, red sambal,
     // brown ayam — each a bowl + a coloured food mound.
     const foods = ['#e67e22', '#f1c40f', '#e74c3c', '#8a5a3c'];
@@ -422,11 +530,15 @@ function buildStatic(map) {
   // shot instead of being cut by either; the hall face carries it.
   [cx, cz] = centre(dc('masjid'));
   building('mosque', cx, cz, 1.0, [0, -16, 45, 65], 'MASJID', 'MOSQUE');
-  // Ronda post. Sign raised to y 75 (from 45) so the label projects above
-  // the dialogue panel in the ronda-night shot instead of being half-hidden
-  // behind it; the post is open (no roof), so the label reads as a signpost.
+  // Ronda post (Roblox hero object, scale 24: 4.6u wide -> 110u, 4.09u tall
+  // -> 98u — the red-roof open post with bench replaces the Sculta post).
+  // NO canvas sign: the GLB already carries 3D "POS RONDA" letters on its
+  // front board, and the old overlay board doubled it. Scale 24 (was 30):
+  // at 30 the roof towered over the characters and hid them from the
+  // south camera; at 24 the post reads as a small shelter, not a hall.
   [cx, cz] = centre(dc('ronda'));
-  building('ronda', cx, cz, 1.0, [0, 63, 75, 55], 'POS RONDA', 'NIGHT POST');
+  instanceRoblox(objects, 'pos_ronda_roblox', cx, cz, 0, 24);
+  shadows.push({ x: cx, z: cz, w: 122, d: 110 });
   // Lantern beside the post (Paddy audit 8.5/10: show Sobri and the ronda
   // activity) — a lamp that glows at night so the post reads as a lived-in
   // night watch, not an empty sign.
@@ -437,12 +549,15 @@ function buildStatic(map) {
   [cx, cz] = centre(dc('bengkel'));
   building('workshop', cx - 75, cz, 0.7, [0, 83, 70, 70], 'BENGKEL', 'WORKSHOP & CAFÉ');
   building('coffee', cx + 95, cz, 0.7, [0, -69, 70, 50], 'KOPI', 'COFFEE SHOP');
-  // Pasar: four stalls in a row.
+  // Pasar: four stalls in a row — Roblox lapaks (scale 16: 5.4u wide ->
+  // 86u, 3.5u tall -> 56u) with a different tarp colour each (SAYUR green,
+  // BUAH orange, IKAN blue, BUMBU red; see tools/roblox-variants.mjs), so
+  // the produce on the counters reads as real food, not an empty tent.
   [cx, cz] = centre(dc('pasar'));
   STALLS.forEach((s, i) => {
     const sx = cx + (i - 1.5) * 96;
-    instanceAsset(objects, s.name, sx, cz, 0, 1.0);
-    shadows.push({ x: sx, z: cz, w: 92, d: 72 });
+    instanceRoblox(objects, s.roblox, sx, cz, 0, 16);
+    shadows.push({ x: sx, z: cz, w: 90, d: 70 });
     signs.push({ x: sx, y: 74, z: cz - 28, halfW: 40, label: s.label, labelEn: s.labelEn });
     // Produce basket at the stall's front-left corner, so each stall's
     // goods read as real produce from the camera, not just a striped
@@ -512,6 +627,13 @@ function buildStatic(map) {
       const pz = bz0 + ((i + 0.5) * (bz1 - bz0)) / 6;
       pushBox(objects, bcx, 8.5, pz, bx1 - bx0 - 8, 1, 5, hexRgb(PAL.bridgeDark));
     }
+    // Centre walkway strip down the deck (lighter dirt path, y=9.2 just
+    // above the deck top at y=8 and the plank lines at y=9) — Sari walks
+    // across it in the bridge-dusk shot, and without it the wide deck
+    // reads as one big empty brown slab. In `objects` (layer 2), not
+    // `ground`: the deck box paints after ground, so a ground-level strip
+    // would be hidden under it.
+    pushQuad(objects, [bcx - 20, 9.2, bz0], [bcx + 20, 9.2, bz0], [bcx + 20, 9.2, bz1], [bcx - 20, 9.2, bz1], hexRgb('#c9a86a'));
     for (let i = 0; i < 5; i++) {
       const pz = bz0 + ((i + 0.5) * (bz1 - bz0)) / 5;
       pushBox(objects, bx0 + 4, 20, pz, 5, 12, 5, hexRgb(PAL.bridgeDark));
@@ -538,7 +660,7 @@ function buildStatic(map) {
     shadows.push({ x: bcx, z: bcz, w: bx1 - bx0 + 8, d: bz1 - bz0 + 8 });
   }
   // Rowboat moored west of the bridge (fills the wide river band in the
-  // motor-dusk shot — the old frame was mostly empty blue water).
+  // bridge-dusk shot — the old frame was mostly empty blue water).
   {
     const bx = 480, bz = 1010;
     pushBox(objects, bx, 5, bz, 70, 10, 24, hexRgb('#7d5a3c')); // hull
@@ -552,18 +674,14 @@ function buildStatic(map) {
   // Houses (skip any inside a district rect — the district building owns it).
   for (const h of map.houses) {
     if (inDistrict(h.x, h.y) || inDistrict(h.x + 1, h.y + 1)) continue;
-    const name = HOUSE_VARIANT[h.color] || 'house_a';
+    const name = HOUSE_VARIANT[h.color] || 'rumah_a';
     const hx = (h.x + h.w / 2) * TILE, hz = (h.y + h.h / 2) * TILE;
-    // 1.5x scale (Paddy design spec, locked: character 1.7 units, house
-    // 6-8 units wide, roof 4.5 units high — at 1.5x the roof sits at
-    // ~4.4 units against a 1.7-unit character; width 4.5-5.4 units is the
-    // asset's aspect, up from 3-3.6 at the old 0.65). Row A houses face
-    // north (rot PI) toward the road; Row B face south. The rows are
-    // spaced 4+ tiles apart in world.js so the 144-174-wide houses never
-    // overlap each other or sit on a road.
-    instanceAsset(objects, name, hx, hz, h.rot || 0, 1.5);
-    const fp = FOOTPRINT[name] || [105, 85];
-    shadows.push({ x: hx, z: hz, w: fp[0] * 1.5 + 12, d: fp[1] * 1.5 + 12 });
+    // Roblox house, scale 20 (8.02u wide -> 160u, 5.3u tall -> 106u; the
+    // locked scale: character 1.7u, house 7u wide, roof 4.5u). Four wall
+    // tints (rumah_a/b/c/d) so the rows are not clones. The rows are spaced
+    // 4+ tiles apart in world.js so the 160-wide houses never overlap.
+    instanceRoblox(objects, name, hx, hz, h.rot || 0, 20);
+    shadows.push({ x: hx, z: hz, w: 172, d: 166 });
   }
   // Trees (skip inside districts).
   map.trees.forEach((tr, i) => {
@@ -624,7 +742,7 @@ function buildStatic(map) {
     }
   }
   // South-bank foreground dressing (the empty-grass fix for the lower half
-  // of the motor-dusk and ronda-night shots): the camera sits south of the
+  // of the bridge-dusk and ronda-night shots): the camera sits south of the
   // player, so the strip south of the river (z 1095-1520) is the foreground.
   // Fill it with a riverside dirt path, grass patches, flowers and a few low
   // bushes/stones. Everything is low (<= 12 units) so it never occludes the
@@ -632,7 +750,7 @@ function buildStatic(map) {
   // The band runs to z 1520 (past the map edge at 1152) because the bottom
   // corners of the frame show ground that far south; the lower half of the
   // band (z 1250-1520) is the densest, since that is the very bottom of the
-  // motor-dusk frame.
+  // bridge-dusk frame.
   function fgHash(n) {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return x - Math.floor(x);
@@ -697,12 +815,15 @@ function buildStatic(map) {
   finalizeTris(objects);
   return { ground, objects, shadows, signs, glow };
 }
-// Asset footprints (width x depth, local units) for contact shadows.
+// Asset footprints (width x depth, local units) for contact shadows —
+// only for the Sculta buildings still placed via building() (mosque,
+// workshop, coffee) and the Sculta decor. The Roblox hero objects
+// (warteg, lapaks, pos ronda, houses) and the counter use manual shadows
+// next to their instanceRoblox call.
 const FOOTPRINT = {
-  warteg: [280, 210], mosque: [360, 210], workshop: [300, 200], ronda: [200, 160],
-  coffee: [190, 150], house_a: [105, 85], house_b: [105, 85], house_c: [105, 85], house_d: [105, 85],
+  mosque: [360, 210], workshop: [300, 200],
+  coffee: [190, 150],
   tree_big: [60, 60], tree_small: [44, 44], lamp: [14, 14], bench: [56, 20],
-  stall_sayur: [88, 62], stall_buah: [88, 62], stall_ikan: [88, 62], stall_bumbu: [88, 62],
 };
 
 export { buildStatic, mixHex, STALLS };

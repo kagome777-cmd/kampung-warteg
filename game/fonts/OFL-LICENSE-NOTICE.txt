@@ -1,0 +1,9 @@
+Poppins
+Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Full license text: https://github.com/google/fonts/blob/main/ofl/poppins/OFL.txt
+Verified 2026-12-25 via search results quoting google/fonts OFL.txt.
+OFL 1.1 allows use, embedding, self-hosting and redistribution including commercial,
+provided copyright notice and license accompany distributed font files; font may not be sold by itself.
+Plus Jakarta Sans (optional, via Google Fonts embed): Copyright 2020 The Plus Jakarta Sans Project Authors,
+also SIL OFL 1.1. If self-hosting it, include its OFL.txt the same way.

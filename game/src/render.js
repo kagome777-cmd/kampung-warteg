@@ -21,7 +21,7 @@ import {
 // plain `sans-serif` resolved to DejaVu on Linux, which reads wide and
 // clunky (Uchul correction: "font jelek, ganti"). Canvas text and the DOM
 // share this stack so HUD, signs, tags and bubbles all match.
-const FONT = "'Noto Sans','Liberation Sans','Segoe UI','Trebuchet MS',Verdana,sans-serif";
+const FONT = "'Poppins','Noto Sans','Liberation Sans','Segoe UI','Trebuchet MS',Verdana,sans-serif";
 
 // Food glyphs for order bubbles (Uchul correction: "Nasi/Sayur bentuk
 // makanan, bukan orang") — the bubble shows the dish as a tiny food
@@ -321,25 +321,29 @@ export function createRenderer(canvas) {
     const dynShadows = [];
     const personCache = {};
     function personFor(spec) {
-      const key = [spec.shirt, spec.kerudung || '', spec.peci ? 'peci' : '', spec.cap || '', spec.apron ? 'apron' : '', spec.headband || '', spec.strawHat ? 'straw' : '', spec.sash || '', spec.basket ? 'basket' : '', spec.pants || ''].join('|');
+      const key = [spec.shirt, spec.kerudung || '', spec.peci ? 'peci' : '', spec.cap || '', spec.apron ? 'apron:' + (spec.apronColor || '') : '', spec.headband || '', spec.strawHat ? 'straw' : '', spec.sash || '', spec.basket ? 'basket' : '', spec.pants || '', spec.ponytail ? 'pony' : '', spec.sanggul ? 'sanggul' : '', spec.mustache ? 'must' : '', spec.sarong || '', spec.helmetInHand || '', spec.slingBag ? 'sling' : '', spec.daster ? 'daster' : '', spec.tie || '', spec.folder ? 'folder' : '', spec.fishingRod ? 'rod' : '', spec.rantang ? 'rantang' : '', spec.reversedCap || '', spec.full ? 'full' : ''].join('|');
       if (!personCache[key]) personCache[key] = buildPerson(spec);
       return personCache[key];
     }
-    // Distinct silhouette per neighbour (Paddy audit 8/10: "karakter balok
-    // seragam"). Accessories follow the pixel references in the asset SOP —
-    // kerudung/apron for the warteg women, peci+sash for Pak RT, cap+apron
-    // for the mechanic, basket for the veg seller, headbands for the twins,
-    // straw hat for the fisherman — plus a distinct scale and pants colour
-    // each, so no two neighbours read as the same block.
+    // Distinct silhouette per neighbour (Paddy audit 8.5/10: "karakter
+    // balok seragam"). Accessories follow the authoritative design file
+    // (desain-map-karakter-kampung-warteg.md) — green kebaya + sanggul +
+    // apron for Bu Tini, white shirt + peci + checkered sarong + mustache
+    // for Pak RT (NO gold sash), green ojek jacket + helmet in hand + sling
+    // bag for Dimas, flower daster + basket for Mbak Wulan, red/blue
+    // football shirts (one reversed cap) for the twins, caping + fishing
+    // rod for Pakde Karso, neat shirt + loose tie + folder for Pak Bram —
+    // plus a distinct scale and pants colour each, so no two neighbours
+    // read as the same block.
     const NEIGHBOUR_STYLE = {
-      tini: { kerudung: '#c0392b', apron: true, pants: '#5a3d26', scale: 1.1 },
-      sobri: { peci: true, sash: '#d4af37', pants: '#2a2a3a', scale: 1.18 },
-      dimas: { cap: '#2c3e70', apron: true, pants: '#3a3a4a', scale: 1.12 },
-      wulan: { kerudung: '#d35400', apron: true, basket: true, pants: '#4a3a2a', scale: 1.08 },
+      tini: { sanggul: true, apron: true, apronColor: '#f5efe0', pants: '#5a3d26', scale: 1.15, full: true },
+      sobri: { peci: true, mustache: true, sarong: '#f5f5f5', pants: '#2a2a3a', scale: 1.18 },
+      dimas: { helmetInHand: '#27ae60', slingBag: true, pants: '#2c3e70', scale: 1.12 },
+      wulan: { daster: true, basket: true, pants: '#4a3a2a', scale: 1.08 },
       raka: { headband: '#e74c3c', pants: '#2c3e70', scale: 0.98 },
-      riki: { headband: '#2980b9', pants: '#1a1a2a', scale: 0.98 },
-      karso: { strawHat: true, pants: '#5a4a3a', scale: 1.1 },
-      bram: { cap: '#6c3483', pants: '#2a2a3a', scale: 1.12 },
+      riki: { reversedCap: '#2980b9', pants: '#1a1a2a', scale: 0.98 },
+      karso: { strawHat: true, fishingRod: true, pants: '#5a4a3a', scale: 1.1 },
+      bram: { tie: '#c0392b', folder: true, pants: '#2a2a3a', scale: 1.12 },
       sari2: { kerudung: '#16a085', pants: '#3a3a4a', scale: 1.08 },
     };
     // Neighbours (face south, toward the camera).
@@ -352,10 +356,24 @@ export function createRenderer(canvas) {
         peci: !!st.peci,
         cap: st.cap || null,
         apron: !!st.apron,
+        apronColor: st.apronColor || null,
         headband: st.headband || null,
         strawHat: !!st.strawHat,
         sash: st.sash || null,
         basket: !!st.basket,
+        ponytail: !!st.ponytail,
+        sanggul: !!st.sanggul,
+        mustache: !!st.mustache,
+        sarong: st.sarong || null,
+        helmetInHand: st.helmetInHand || null,
+        slingBag: !!st.slingBag,
+        daster: !!st.daster,
+        tie: st.tie || null,
+        folder: !!st.folder,
+        fishingRod: !!st.fishingRod,
+        rantang: !!st.rantang,
+        reversedCap: st.reversedCap || null,
+        full: !!st.full,
         pants: st.pants || '#3a3a4a',
         phase: 0, moving: false,
       };
@@ -364,7 +382,7 @@ export function createRenderer(canvas) {
       const sc = (st.scale || 1.15) * cs;
       placePerson(dyn, tris, px, pz, 0, sc);
       dynShadows.push({ x: px, z: pz, w: 30, d: 18 });
-      nameSpots.push({ x: px, y: 53 * sc + 6, z: pz, name: n.name });
+      nameSpots.push({ x: px, y: 56 * sc + 6, z: pz, name: n.name });
     }
     // Rush customers (face south, toward the counter/camera). Give each a
     // different accessory + pants colour (same "no uniform blocks" rule as
@@ -387,14 +405,19 @@ export function createRenderer(canvas) {
         });
         placePerson(dyn, tris, c.x, c.y, 0, 1.15 * cs);
         dynShadows.push({ x: c.x, z: c.y, w: 30, d: 18 });
-        bubbleSpots.push({ x: c.x, y: 53 * 1.15 * cs + 8, z: c.y, short: c.short || '?', patience: c.patience });
+        bubbleSpots.push({ x: c.x, y: 56 * 1.15 * cs + 8, z: c.y, short: c.short || '?', patience: c.patience });
       }
     }
-    // Player Sari (apron, pink kerudung scarf; faces her walking direction).
+    // Player Sari (design: yellow shirt, jeans, ponytail, blue apron at
+    // the warteg, small rantang in hand — NO kerudung, NO motor; she walks
+    // everywhere). Faces her walking direction.
     {
-      const spec = { shirt: '#e84393', kerudung: '#e84393', apron: true, phase: t * 10, moving: player.moving };
+      const spec = { shirt: '#f1c40f', pants: '#2c3e70', ponytail: true, apron: true, apronColor: '#2980b9', rantang: true, phase: t * 10, moving: player.moving };
       const tris = personFor(spec);
-      const rotY = player.dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      // view.playerRotY (staged shots only) faces Sari toward the camera
+      // (0 = south) so her face, yellow shirt, blue apron and rantang read
+      // in every hero shot; live play keeps the east/west walk facing.
+      const rotY = view.playerRotY != null ? view.playerRotY : (player.dir >= 0 ? Math.PI / 2 : -Math.PI / 2);
       // Ground height under the player: the bridge deck top is y=8, plain
       // ground is y=0. The old bike sat at y=0 and sank 8 units into the
       // deck, so on the bridge only its top half showed — the motor-dusk
@@ -416,7 +439,7 @@ export function createRenderer(canvas) {
         placePerson(dyn, tris, player.x, player.y, rotY, 1.15 * cs, groundY);
       }
       dynShadows.push({ x: player.x, z: player.y, w: 30, d: 18 });
-      nameSpots.push({ x: player.x, y: 53 * 1.15 * cs + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
+      nameSpots.push({ x: player.x, y: 56 * 1.15 * cs + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
     }
     // Parked motorbike (Uchul correction: "Sari tanpa motor/sepeda") —
     // staged shots where Sari is on foot (rush, ronda-night) park her bike

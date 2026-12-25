@@ -1,4 +1,4 @@
-// Staged screenshot scenes behind ?shot=title|market|fish|rush|festival|map|motor-dusk|ronda-night.
+// Staged screenshot scenes behind ?shot=title|market|fish|rush|festival|map|bridge-dusk|ronda-night.
 // Each one sets the real game state (day, clock, stock, quests, rush customers) and
 // places Sari where a real player would be, so the frame is what a genuine
 // game looks like at that moment — the same seed always gives the same frame.
@@ -25,9 +25,9 @@ export function stageShot(name, G) {
   G.camZoom = 1;
   G.charScale = 1;
   G.bikeRotY = null;
-  G.parkedBike = null; // {x, z, rotY} — Sari's parked motorbike (rush,
-  // ronda-night: she is on foot, bike parked beside her — Uchul: "Sari
-  // harus punya motor atau sepeda").
+  G.playerRotY = null; // staged shots set 0 (face south, toward camera)
+  G.parkedBike = null; // {x, z, rotY} — no longer staged anywhere: Sari
+  // walks in every shot (design), so no shot parks a bike beside her.
   if (name === 'market') {
     st.day = 1;
     st.clock = 32; // 08:00, morning market
@@ -74,8 +74,7 @@ export function stageShot(name, G) {
     st.inventory = { beras: 4, telur: 3, sayur: 3, sambal: 2, ayam: 2, mie: 2, gula: 2, kopi: 1 };
     st.dishes = { 'nasi-goreng': 3, 'ayam-goreng': 2, 'mie-goreng': 2, 'es-teh': 2 };
     st.questsActive = ['q7', 'q8'];
-    st.upgrades = ['stove', 'motor'];
-    st.hasBike = true; // she owns the bike — it is parked beside the stall
+    st.upgrades = ['stove'];
     G.rush = startRush(7, st, 0);
     G.rush.left = 41;
     world.player.x = 9.5 * TILE;
@@ -87,13 +86,8 @@ export function stageShot(name, G) {
     // side in the last cover; half a tile west clears it.
     // Bu Tini beside her, also behind the counter.
     G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 8, ty: 20 } : n));
-    // Sari's motorbike parked beside the warteg (west side, on the open
-    // grass) so the cover shows her WITH a vehicle, on foot serving
-    // (Uchul: "Sari tanpa motor/sepeda" — she must be seen with a
-    // motor/bike). West side, not east: the east spot sat half out of the
-    // frame's right edge, and the counter/customers fill the east; the
-    // west grass is open and the bike reads fully in frame there.
-    G.parkedBike = { x: 6 * TILE, z: 21.5 * TILE, rotY: Math.PI / 4 };
+    // Sari is ON FOOT at the warteg (design: she walks, no motor/bicycle
+    // in any shot — the old parked bike beside the stall is removed).
     cooking.jobs = [
       { recipeId: 'soto-ayam', left: 4 },
       { recipeId: 'nasi-goreng', left: 2 },
@@ -118,13 +112,14 @@ export function stageShot(name, G) {
     // stay big and readable.
     G.camZoom = 0.72;
     G.charScale = 1.25;
+    G.playerRotY = 0; // Sari faces south (toward the customers/camera)
     // No panel: the cover shows the living warteg — customers with their
     // order bubbles, Sari among them, the rush banner in the HUD.
     G.panel = null;
     return { screen: SCREEN_PLAY };
   }
   if (name === 'map') {
-    // Peta + rute: Sari on the bike in the morning market, far from the
+    // Peta + rute: Sari ON FOOT in the morning market, far from the
     // warteg, so the minimap's dashed route line runs right across the map.
     // Moved here from the football field (Paddy audit 8/10: the field shot
     // was empty grass with stark white lines) — the pasar is dense with
@@ -136,12 +131,12 @@ export function stageShot(name, G) {
     st.inventory = { beras: 2, telur: 2, sayur: 2, sambal: 1, gula: 1 };
     st.questsActive = ['q4'];
     st.dishes = { 'tempe-orek': 1 };
-    st.upgrades = ['motor'];
-    st.hasBike = true;
-    st.onBike = true;
     world.player.x = 37.5 * TILE;
-    world.player.y = 20.5 * TILE; // south edge of the pasar, stalls + Wulan
-    // and Bram ahead (north), road and river behind (south)
+    world.player.y = 19.5 * TILE; // south edge of the pasar, stalls + Wulan
+    // and Bram ahead (north), road and river behind (south). 19.5 (was
+    // 20.5): a tile closer to the stalls, so the Row A house roofs at the
+    // bottom of the frame sit lower and read as foreground rooftops, not
+    // a big cut-off slab.
     world.player.dir = -1;
     // Wulan and Bram stand IN FRONT of their stalls (south side), not
     // behind the awnings where only their name tags showed (Paddy audit
@@ -158,16 +153,21 @@ export function stageShot(name, G) {
     G.panel = null;
     // Tighter crop on the market (Paddy audit 8.5/10: "foreground masih
     // kosong") — the bottom of the frame shows the road and stalls instead
-    // of empty grass. 0.72 (was 0.78): the market fills the frame and the
-    // new produce baskets + Row A houses fill the foreground.
-    G.camZoom = 0.72;
+    // of empty grass. 0.75: the market fills the frame and the BUMBU sign
+    // stays clear of the minimap (0.8 pushed it under the minimap).
+    G.camZoom = 0.75;
     G.charScale = 1.25;
+    G.playerRotY = 0; // Sari faces south (toward the camera), the market
+    // behind her — her face, yellow shirt, blue apron and rantang read.
     return { screen: SCREEN_PLAY };
   }
-  if (name === 'motor-dusk') {
-    // Motor di jembatan saat senja: Sari on the bike, on the bridge over the
-    // river at 18:30 — golden hour, warm dusk tint, bright enough to read
-    // the crossing clearly (19:00 read too dark under the night tint).
+  if (name === 'bridge-dusk') {
+    // Sari WALKING across the bridge at dusk (design: she walks, no motor
+    // or bicycle in any shot — the old motor-dusk shot had her riding; the
+    // mandatory defect in Paddy's revised 8.5/10 audit). She is mid-bridge
+    // at 18:30, golden hour, heading north toward Pakde Karso, who fishes
+    // just past the north end — warm dusk tint, bright enough to read the
+    // crossing clearly (19:00 read too dark under the night tint).
     st.day = 2;
     st.clock = 200; // 18:30, stronger golden-hour dusk (was 18:00)
     st.coins = 2600;
@@ -175,24 +175,18 @@ export function stageShot(name, G) {
     st.inventory = { beras: 3, telur: 2, sayur: 2, sambal: 2, lele: 1, gula: 1 };
     st.questsActive = ['q5', 'q6'];
     st.dishes = { 'nasi-goreng': 1 };
-    st.upgrades = ['motor'];
-    st.hasBike = true;
-    st.onBike = true;
     world.player.x = 23.5 * TILE;
-    world.player.y = 32.5 * TILE; // south end of the bridge deck (tiles
-    // x 21-26, y 30-33): less empty deck behind her, more river and road
-    // in the foreground, instead of the old centre spot where the wide
-    // deck dominated the frame (Paddy audit 8.5/10).
+    world.player.y = 31.5 * TILE; // mid-bridge (tiles x 21-26, y 30-33):
+    // river and the rowboat to the west, market stalls to the east, Karso
+    // ahead at the north end — the deck is a crossing, not an empty slab.
     world.player.dir = -1;
     G.rush = null;
     G.customers = [];
     G.panel = null;
-    // 3/4 bike angle + closer camera (Paddy audit 8.5/10: "ambil sudut
-    // 3/4, motor lebih besar dan jelas, kurangi deck kosong, cahaya senja
-    // diperkuat"). The bike's front points south-east, toward the camera.
-    G.bikeRotY = -Math.PI / 4;
     G.camZoom = 0.72;
     G.charScale = 1.25;
+    G.playerRotY = 0; // Sari faces south (toward the camera) mid-bridge —
+    // her face and yellow shirt read at dusk; Karso is ahead of her.
     return { screen: SCREEN_PLAY };
   }
   if (name === 'ronda-night') {
@@ -205,25 +199,25 @@ export function stageShot(name, G) {
     st.inventory = { beras: 2, telur: 2, sayur: 1, sambal: 1, gula: 1 };
     st.questsActive = ['q3']; // Antar ke Pos Ronda, giver sobri
     st.dishes = { 'telur-balado': 2 };
-    st.upgrades = ['motor'];
-    st.hasBike = true; // she owns the bike — parked west of the post
     world.player.x = 5.5 * TILE;
-    world.player.y = 31 * TILE; // inside the pos ronda district
+    world.player.y = 32.5 * TILE; // just SOUTH of the ronda post (the post
+    // spans y 28.5-31.5 at scale 24) — Sari stands in front of it, visible
+    // to the south camera, not under its roof where she was hidden.
     world.player.dir = 1;
-    // Sari's motorbike parked west of the post, filling the empty left
-    // half of the frame, so she is seen WITH a vehicle at the ronda too
-    // (Uchul: "Sari tanpa motor/sepeda").
-    G.parkedBike = { x: 3 * TILE, z: 31 * TILE, rotY: -Math.PI / 4 };
-    // Pak RT stands his night watch at the ronda post, not at the mosque.
-    // Right at the post (7, 29.5), central in frame and clear of the
-    // dialogue panel (which now sits at the bottom) — Paddy audit 8.5/10:
-    // "Sobri tidak terlihat di shot 4 padahal dialognya dari dia".
-    G.neighbours = G.neighbours.map((n) => (n.id === 'sobri' ? { ...n, tx: 7, ty: 29.5 } : n));
+    // Sari is ON FOOT at the ronda post (design: she walks, no motor or
+    // bicycle in any shot — the old parked bike west of the post is gone).
+    // Pak RT stands his night watch IN FRONT of the ronda post (7, 32.5),
+    // not under its roof — the roof hid him from the south camera.
+    // Right at the post, central in frame and clear of the dialogue panel
+    // (which now sits at the bottom) — Paddy audit 8.5/10: "Sobri tidak
+    // terlihat di shot 4 padahal dialognya dari dia".
+    G.neighbours = G.neighbours.map((n) => (n.id === 'sobri' ? { ...n, tx: 7, ty: 32.5 } : n));
     G.rush = null;
     G.customers = [];
     G.panel = null;
     G.camZoom = 0.8;
     G.charScale = 1.25;
+    G.playerRotY = 0; // Sari faces south (toward the camera) at the post.
     return { screen: SCREEN_PLAY };
   }
   if (name === 'festival') {
@@ -235,9 +229,7 @@ export function stageShot(name, G) {
     st.dishes = { 'ikan-bakar': 2, 'gado-gado': 3 };
     st.questsDone = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'];
     st.questsActive = ['q12'];
-    st.upgrades = ['motor', 'stove', 'pot', 'chairs', 'rod'];
-    st.onBike = true;
-    st.hasBike = true;
+    st.upgrades = ['stove', 'pot', 'chairs', 'rod'];
     st.festivalDone = true;
     world.player.x = 36.5 * TILE;
     world.player.y = 8.5 * TILE;
@@ -248,15 +240,13 @@ export function stageShot(name, G) {
     G.festivalCrowd = true;
     return { screen: SCREEN_PLAY };
   }
-  // title: dawn over the warteg, Sari on her bike by the road.
+  // title: dawn over the warteg, Sari on foot by the road.
   st.day = 1;
   st.clock = 8; // 06:30
   st.coins = 500;
   st.rep = 0;
   st.inventory = { beras: 2, telur: 2, sayur: 1, sambal: 1, gula: 1 };
   st.questsActive = ['q1', 'q2'];
-  st.hasBike = true;
-  st.onBike = true; // the motorbike shows in the cover shot
   world.player.x = 5.5 * TILE;
   world.player.y = 16.5 * TILE; // left of the title panel, by the warteg
   world.player.dir = 1;
