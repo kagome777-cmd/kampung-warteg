@@ -234,6 +234,44 @@ function evalShot2v(px, py, zoom, pitch, side, houseScale = 17, warungScale = 20
   console.log(`  signs: ${signs} | ${trio}`);
 }
 
+// Round-9 shot-2 sweep: the round-8 blocker is the background Row D house
+// (17,7) peeking from behind Row N #1 at the top-left, stacking with the
+// warung — so this mode prints Row D silhouettes + Row N sil gaps + warung
+// + signs + trio + edge trees, for side/pitch sweeps.
+const ROW_D = map.houses.filter((h) => h.x === 17);
+function evalShot2r9(px, py, zoom, pitch, side, houseScale = 15, warungScale = 20, wulanX = 35, bramX = 38) {
+  const cam = makeCamera({ x: px * TILE, y: py * TILE }, zoom, pitch, side);
+  const houses = ROW_N2.map((h) => {
+    const hx = (h.x + 1) * TILE, hz = (h.y + 1) * TILE;
+    const name = HOUSE_VARIANT[h.color] || 'rumah_a';
+    return { sil: meshSilhouette(cam, name, hx, hz, h.rot || 0, houseScale), red: roofRedSilhouette(cam, name, hx, hz, h.rot || 0, houseScale) };
+  });
+  const silGaps = [];
+  for (let i = 0; i < houses.length - 1; i++) {
+    if (houses[i].sil && houses[i + 1].sil) silGaps.push(houses[i + 1].sil.sx0 - houses[i].sil.sx1);
+  }
+  const rowD = ROW_D.map((h) => {
+    const hx = (h.x + 1) * TILE, hz = (h.y + 1) * TILE;
+    const name = HOUSE_VARIANT[h.color] || 'rumah_a';
+    const s = meshSilhouette(cam, name, hx, hz, h.rot || 0, houseScale);
+    return `(${h.x},${h.y}) ${s ? `sx${s.sx0}..${s.sx1} sy${s.sy0}..${s.sy1}` : 'off'}`;
+  }).join(' | ');
+  const warung = meshSilhouette(cam, 'warung_kelontong_roblox', 928, 692, 0, warungScale);
+  const signs = [[1104, 'SAYUR'], [1200, 'BUAH'], [1296, 'IKAN'], [1392, 'BUMBU']].map(([sx, l]) => `${l}(${project(cam, [sx, 74, 548])?.map(Math.round)})`).join(' ');
+  const trio = [[px * TILE, 'Sari'], [wulanX * TILE, 'Wulan'], [bramX * TILE, 'Bram']].map(([x, l]) => {
+    const h = project(cam, [x, 34, py * TILE]), f = project(cam, [x, 0, py * TILE]);
+    return `${l} ${h && f ? `${Math.round(f[1] - h[1])}px @(${Math.round(h[0])},${Math.round(h[1])})` : 'off'}`;
+  }).join(' | ');
+  const edge = TREES.map((t) => ({ ...t, s: boxScreen(cam, t.box) }))
+    .filter((t) => t.s && t.s.sy1 > 40 && t.s.sy0 < 700 && (t.s.sx0 < 30 || t.s.sx1 > 1250))
+    .map((t) => `${t.tile} sx${t.s.sx0}..${t.s.sx1} sy${t.s.sy0}..${t.s.sy1}`).join(' | ') || 'none';
+  console.log(`SHOT2r9 px${px} py${py} zoom${zoom} pitch${pitch} side${side} hs${houseScale}`);
+  console.log(`  RowN sil: ${houses.map((h, i) => h.sil ? `#${i + 1} sx${h.sil.sx0}..${h.sil.sx1} sy${h.sil.sy0}..${h.sil.sy1}` : `#${i + 1} off`).join(' | ')} | sil gaps: ${silGaps.join(', ')}`);
+  console.log(`  RowD: ${rowD} | warung ${warung ? `sx${warung.sx0}..${warung.sx1} sy${warung.sy0}..${warung.sy1}` : 'off'}`);
+  console.log(`  signs: ${signs} | ${trio}`);
+  console.log(`  edge trees: ${edge}`);
+}
+
 const mode = process.argv[2] || 'shot1';
 if (mode === 'shot1') evalShot1(14, 21.5, 0.65, 26, -120);
 else if (mode === 'shot1-cands') {
@@ -299,4 +337,31 @@ else if (mode === 'shot2v-new') {
   evalShot2(34, 21, 0.80, 35, 20, 17);
   console.log('--- house scale 17, player (36,21) ---');
   evalShot2(36, 21, 0.80, 35, 20, 17);
+} else if (mode === 'shot2v-r9') {
+  console.log('--- R9 baseline: player 33, side -30, pitch 35 ---');
+  evalShot2r9(33, 21, 0.80, 35, -30);
+  console.log('--- side -15 (more frontal) ---');
+  evalShot2r9(33, 21, 0.80, 35, -15);
+  console.log('--- side 0 (due south) ---');
+  evalShot2r9(33, 21, 0.80, 35, 0);
+  console.log('--- side +20 (south-east) ---');
+  evalShot2r9(33, 21, 0.80, 35, 20);
+  console.log('--- side +40 (south-east, stronger) ---');
+  evalShot2r9(33, 21, 0.80, 35, 40);
+  console.log('--- side +20, pitch 38 (steeper, walls over stalls) ---');
+  evalShot2r9(33, 21, 0.80, 38, 20);
+  console.log('--- side -15, pitch 38 ---');
+  evalShot2r9(33, 21, 0.80, 38, -15);
+  console.log('--- player 34, side +20 ---');
+  evalShot2r9(34, 21, 0.80, 35, 20);
+  console.log('--- player 33, side -60 (push RowD 17,12 off-frame left) ---');
+  evalShot2r9(33, 21, 0.80, 35, -60);
+  console.log('--- player 33, side -80 ---');
+  evalShot2r9(33, 21, 0.80, 35, -80);
+  console.log('--- player 33, side +60 (RowD 17,12 fully in?) ---');
+  evalShot2r9(33, 21, 0.80, 35, 60);
+  console.log('--- player (33,19) north, side -30 (parallax separate RowD/RowN) ---');
+  evalShot2r9(33, 19, 0.80, 35, -30);
+  console.log('--- player (33,18) north, side -30 ---');
+  evalShot2r9(33, 18, 0.80, 35, -30);
 }

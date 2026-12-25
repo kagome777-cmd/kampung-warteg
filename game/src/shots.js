@@ -94,14 +94,17 @@ export function stageShot(name, G) {
     // whole (sx 83, body 56-110), the sign centre sits at 1172 (inside
     // the cutoff, canvas sign draws), the post reads whole (baseR 1197),
     // and the warteg's west end stays in frame (cone 132, counter 92).
-    // Bu Tini BEHIND THE COUNTER (round 6, Paddy 9/10 point 2): the
-    // correct warteg seller position — at the counter's centre (10, 19.5),
-    // between the stall front and the counter, her green kebaya + sanggul
-    // + apron reading above the counter top, clear of the queue (the old
-    // spot (16, 21) stood her far east, away from the counter, looking
-    // like a customer). The shelf/food ride above her head, so nothing
-    // covers her; the queue's sightline clears her (she reads over it).
-    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 10, ty: 19.5 } : n));
+    // Bu Tini IN FRONT OF THE COUNTER (round 9, Paddy 9.5/10 point 3):
+    // behind the counter (round 6, at (10, 19.5)) only her head and
+    // shoulders showed above the counter top — the kebaya + cream apron
+    // were hidden. At (8, 21.0) she stands just south of the counter
+    // front (z 688 vs the counter's 680) at its WEST end, in the screen
+    // gap between the Nasi (tx 7.5) and Sayur (tx 9) queue customers —
+    // the centre spot (10, 21.0) put her directly behind the tx-10.5
+    // customer, who hid all but her head. Here the full kebaya + apron
+    // read; her head top (y~63) stays below the etalase/ledge dishes
+    // (y 72+), so she never covers the food.
+    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 8, ty: 21.0 } : n));
     // Sari is ON FOOT at the warteg (design: she walks, no motor/bicycle
     // in any shot — the old parked bike beside the stall is removed).
     cooking.jobs = [
@@ -129,24 +132,30 @@ export function stageShot(name, G) {
     // close: the warteg roof was cut at the top and its walls hid behind
     // the counter, so the building vanished. Pitch 30 (was 35) lifts the
     // top ray so the roof peak + WARTEG sign fit.
-    G.camZoom = 0.65; // 0.65 (was 0.60): at 0.60 the POS RONDA sign's right
-    // edge sat ~50px past the frame (the sign is close to the SW camera
-    // and far east, so its bearing is at the frame edge) — it read "PO"
-    // only. At 0.65 the farther eye narrows the angular spread, so the
-    // sign reads whole (R at sx 1261), the post reads whole (baseR 1220),
-    // the queue reads whole (cust-west 136), and Sari still reads 69px
-    // (down from 75 — the trade for a readable sign, still >2x the
-    // round-6 shot-2 size). 0.70 would drop Sari to 64px — too much.
+    G.camZoom = 0.68; // 0.68 (was 0.65, round 9, Paddy 9.5/10 nit): the
+    // warteg roof peak sat ~10px below the HUD bar — too tight, the
+    // ridge read as touching the HUD. At 0.68 everything is ~4.6%
+    // smaller, so the peak drops ~14px and the HUD gap opens to ~24px.
+    // Sari 69px -> ~66px (still reads), the ronda sign centre moves
+    // toward the middle (1172 -> ~1150, still inside the 1190 cutoff),
+    // the queue-west customer moves in (83 -> ~100), and the warteg's
+    // west end gains margin. 0.70 would drop Sari to 64px — too much.
+    // (Was 0.60: at 0.60 the POS RONDA sign's right edge sat ~50px past
+    // the frame; at 0.65 the sign reads whole (R at sx 1261).)
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = -0.9; // Sari at 3/4 toward the SOUTH-WEST camera
     // (round 7: the camera moved to side -120, so her facing mirrors the
     // old +0.9 — face + right side toward camera, rantang still reading).
-    G.camPitch = 26; // shallower 3/4 (was 30): the 30° top ray cut the far
-    // Row D house peak behind the HUD (Paddy audit 9.5/10 round 6:
-    // "atap rumah kanan bertumpuk/pecah") — at 26° both D-house peaks
-    // sit below the HUD with a 55px horizontal gap between them, so the
-    // two houses read as a row receding north instead of one jumbled
-    // double roof.
+    G.camPitch = 24; // shallower 3/4 (was 26, round 9, Paddy 9.5/10 nit):
+    // the warteg roof peak sat ~10px below the HUD bar at 26 deg — too
+    // tight, the ridge read as touching the HUD. At 24 deg the peak
+    // drops ~10px (probe: ridge sy 27 -> 37) and the HUD gap opens to
+    // ~20px. The Row D house peaks drop with it (sy 80 -> 95), further
+    // from the HUD, and the ronda sign stays in frame (sx ~1135).
+    // (Was 30: the 30 deg top ray cut the far Row D house peak behind
+    // the HUD; at 26 deg both D-house peaks sit below the HUD with a
+    // 55px horizontal gap between them, so the two houses read as a row
+    // receding north instead of one jumbled double roof.)
     // Minimap to the BOTTOM-LEFT for this shot only (round 7, second
     // take): at top-right it covered the ronda post's red roof (the post
     // finally reads whole from the SW camera — its sign is below the
@@ -244,6 +253,12 @@ export function stageShot(name, G) {
     // read below the roofs. The trio loses ~2px (54 vs 56) — negligible.
     // The roofs still read (the south slope faces a 35° camera almost
     // directly), and the peaks stay below the HUD (y~90-108).
+    // Round 9: pitch 38 was tried for houses #3/#4's walls (hidden
+    // behind the stalls) — it did NOT reveal them (the awnings occlude
+    // regardless of pitch in the 35-38 range) and made the trio smaller,
+    // so it was reverted. The #3/#4 wall occlusion is map geometry
+    // (stalls sit directly south of those houses), not a framing
+    // problem — see the round-9 report.
     G.camSide = -30; // camera from the SOUTH-WEST (was +20 south-east):
     // the eye sits due south of the house row's centre (x 1024), so the
     // row reads nearly frontal instead of at ~36 deg oblique from the

@@ -117,8 +117,14 @@ export function buildMap(seed) {
   // (aligned, like the power poles in the design) instead.
   const noTree = (x, y) =>
     (x >= 6 && x <= 15 && y >= 20 && y <= 23) || // warteg front
-    (x >= 27 && x <= 31 && y >= 22 && y <= 25) || // kelontong front
-    (x >= 33 && x <= 45 && y >= 20 && y <= 23) || // market front
+    (x >= 25 && x <= 31 && y >= 22 && y <= 25) || // kelontong front:
+    // round 9 — extended west to x25 so the (25,23) scatter tree stops
+    // being cut off at shot 2's left edge (Paddy 9.5/10 nit: no tree cut
+    // at the frame edge). Verified: x25-26 y22-25 holds ONLY that tree.
+    (x >= 33 && x <= 45 && y >= 19 && y <= 23) || // market front:
+    // round 9 — extended north to y19 so the (45,19) scatter tree stops
+    // being cut off at shot 2's right edge. Verified: x33-45 y19 holds
+    // ONLY that tree. Both extensions remove exactly one tree each.
     (x >= 18 && x <= 42 && y >= 13 && y <= 16) || // Row N house fronts:
     // the strip south of the house row must stay clear so the houses'
     // walls + roofs read whole from the south camera (round 6, Paddy

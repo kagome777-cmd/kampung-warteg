@@ -596,6 +596,14 @@ export function createRenderer(canvas) {
             if (!s0 || !s1 || !s2) continue;
             const area = Math.abs((s1[0] - s0[0]) * (s2[1] - s0[1]) - (s2[0] - s0[0]) * (s1[1] - s0[1])) / 2;
             if (area < 2) continue;
+            // Skip triangles entirely off-frame (round 9 FPS: the coarse
+            // inView ground bbox passes the whole map on shallow-pitch
+            // frames, so far-north tris are projected then filled even
+            // though they never touch a pixel — this cull costs a few
+            // comparisons and changes nothing visible, since a fully
+            // off-frame tri contributes no pixel; the painter's order
+            // is unchanged for visible tris).
+            if (Math.max(s0[0], s1[0], s2[0]) < 0 || Math.min(s0[0], s1[0], s2[0]) > W || Math.max(s0[1], s1[1], s2[1]) < 0 || Math.min(s0[1], s1[1], s2[1]) > H) continue;
             cmds.push([s0[0], s0[1], s1[0], s1[1], s2[0], s2[1], fill, (ct[0][2] + ct[1][2] + ct[2][2]) / 3, layer]);
           }
           continue;
@@ -611,6 +619,9 @@ export function createRenderer(canvas) {
         // call but contribute nothing visible.
         const area = Math.abs((s1x - s0x) * (s2y - s0y) - (s2x - s0x) * (s1y - s0y)) / 2;
         if (area < 2) continue;
+        // Skip triangles entirely off-frame (round 9 FPS — see the
+        // clipped branch above for the reasoning).
+        if (Math.max(s0x, s1x, s2x) < 0 || Math.min(s0x, s1x, s2x) > W || Math.max(s0y, s1y, s2y) < 0 || Math.min(s0y, s1y, s2y) > H) continue;
         cmds.push([s0x, s0y, s1x, s1y, s2x, s2y, fill, depth, layer]);
       }
     }

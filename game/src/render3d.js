@@ -255,16 +255,19 @@ function buildPerson(spec) {
   // read as solid pink) — 5 large blooms across the chest + 3 on the
   // skirt flare, white/yellow/orange against the pink daster, each big
   // enough to read as a flower at screenshot size. Enlarged again in
-  // round 8 (Paddy 9/10 point 3: chest r=9, skirt r=8.5).
+  // round 8 (Paddy 9/10 point 3: chest r=9, skirt r=8.5) and round 9
+  // (Paddy 9.5/10 point 2: chest r=11, skirt r=10, pushed 0.5u prouder
+  // of the cloth so the caps read instead of sinking into the torso).
+  // Body scale stays 1.7u — only the accessory grows.
   if (spec.daster) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
     const petals = ['#ffffff', '#f1c40f', '#e67e22', '#ffffff', '#f1c40f'];
     for (let i = 0; i < 5; i++) {
-      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 1.5, 9, hexRgb(petals[i]));
+      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 2, 11, hexRgb(petals[i]));
     }
     const skirtPetals = ['#f1c40f', '#ffffff', '#e67e22'];
     for (let i = 0; i < 3; i++) {
-      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 1.5, 8.5, hexRgb(skirtPetals[i]));
+      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 2, 10, hexRgb(skirtPetals[i]));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
@@ -337,11 +340,14 @@ function buildPerson(spec) {
     // Pak Bram's folder/map, held flat at his right side — the large face
     // now turns SOUTH toward the camera (round 8, Paddy 9/10 point 3: the
     // old 6-thick x 19-deep folder showed only its 6-wide edge from the
-    // south camera, a ~13px sliver). 19 wide x 24 tall x 6 thick, cream
-    // with a red band on the south face, so it reads as a paper map, not
-    // a brown smudge. Same volume as before, rotated 90 deg around Y.
-    pushBox(tris, 18, 12, 2, 19, 24, 6, hexRgb('#fff8e7'));
-    pushBox(tris, 18, 20, 5.5, 19.5, 4.5, 1, hexRgb('#e74c3c')); // red band
+    // south camera, a ~13px sliver). Enlarged again in round 9 (Paddy
+    // 9.5/10 point 2: folder still not clear at 54px char size) — 23
+    // wide x 28 tall x 6 thick, cream with a red band on the south face,
+    // moved 2u forward so the face sits flush with the torso front
+    // instead of sinking behind it. Same volume as before, rotated 90
+    // deg around Y. Body scale stays 1.7u — only the accessory grows.
+    pushBox(tris, 18, 12, 4, 23, 28, 6, hexRgb('#fff8e7'));
+    pushBox(tris, 18, 20, 7.5, 24, 5, 1, hexRgb('#e74c3c')); // red band
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning
