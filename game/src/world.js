@@ -89,6 +89,14 @@ export function buildMap(seed) {
     // (A 3rd at y=17 was dropped: its plot sits on the pasar spur road
     // y=18, so placement silently skipped it; y=22 is inside the moved
     // ronda district (x 16-23, y 20-24).)
+    // Round 10 note: moving the north Row D house (17,7) north to (17,5)
+    // was TRIED and REVERTED — its 2x2 plot includes y=6, which is the
+    // lapangan spur road (x 15..37 at y=6), so placement silently skipped
+    // it and the house VANISHED from the map. (17,4) would put its roof
+    // behind the HUD in shot 2, and east/west moves only increase the
+    // overlap with Row N #1. So (17,7) stays; the 3 clean separate
+    // houses in shot 2 are Row N #2/#3/#4 once the stall move (below)
+    // reveals #3/#4's walls.
     [17, 7, -Math.PI / 2], [17, 12, -Math.PI / 2],
     // Row E — west side of the x=15 road, facing east (between masjid
     // and warteg)

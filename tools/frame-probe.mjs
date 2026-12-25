@@ -130,7 +130,7 @@ function evalShot2(px, py, zoom, pitch, side, houseScale = 20) {
   for (let i = 0; i < houses.length - 1; i++) {
     if (houses[i] && houses[i + 1]) gaps.push(houses[i + 1].sx0 - houses[i].sx1);
   }
-  const warung = boxScreen(cam, { x0: 928 - 80, x1: 928 + 80, y0: 0, y1: 92, z0: 692 - 66, z1: 692 + 66 });
+  const warung = boxScreen(cam, { x0: 848 - 64, x1: 848 + 64, y0: 0, y1: 74, z0: 692 - 53, z1: 692 + 53 });
   const signs = [[1104, 'SAYUR'], [1200, 'BUAH'], [1296, 'IKAN'], [1392, 'BUMBU']].map(([sx, l]) => `${l}(${project(cam, [sx, 74, 548])?.map(Math.round)})`).join(' ');
   const trio = [[px * TILE, 'Sari'], [37 * TILE, 'Wulan'], [40 * TILE, 'Bram']].map(([x, l]) => {
     const h = project(cam, [x, 34, py * TILE]), f = project(cam, [x, 0, py * TILE]);
@@ -219,8 +219,8 @@ function evalShot2v(px, py, zoom, pitch, side, houseScale = 17, warungScale = 20
   for (let i = 0; i < houses.length - 1; i++) {
     if (houses[i].sil && houses[i + 1].sil) silGaps.push(houses[i + 1].sil.sx0 - houses[i].sil.sx1);
   }
-  const warung = meshSilhouette(cam, 'warung_kelontong_roblox', 928, 692, 0, warungScale);
-  const warungRoof = meshSilhouette(cam, 'warung_kelontong_roblox', 928, 692, 0, warungScale, 0, true);
+  const warung = meshSilhouette(cam, 'warung_kelontong_roblox', 848, 692, 0, warungScale);
+  const warungRoof = meshSilhouette(cam, 'warung_kelontong_roblox', 848, 692, 0, warungScale, 0, true);
   const signs = [[1104, 'SAYUR'], [1200, 'BUAH'], [1296, 'IKAN'], [1392, 'BUMBU']].map(([sx, l]) => `${l}(${project(cam, [sx, 74, 548])?.map(Math.round)})`).join(' ');
   const trio = [[px * TILE, 'Sari'], [wulanX * TILE, 'Wulan'], [bramX * TILE, 'Bram']].map(([x, l]) => {
     const h = project(cam, [x, 34, py * TILE]), f = project(cam, [x, 0, py * TILE]);
@@ -239,7 +239,7 @@ function evalShot2v(px, py, zoom, pitch, side, houseScale = 17, warungScale = 20
 // warung — so this mode prints Row D silhouettes + Row N sil gaps + warung
 // + signs + trio + edge trees, for side/pitch sweeps.
 const ROW_D = map.houses.filter((h) => h.x === 17);
-function evalShot2r9(px, py, zoom, pitch, side, houseScale = 15, warungScale = 20, wulanX = 35, bramX = 38) {
+function evalShot2r9(px, py, zoom, pitch, side, houseScale = 15, warungScale = 16, wulanX = 35, bramX = 38) {
   const cam = makeCamera({ x: px * TILE, y: py * TILE }, zoom, pitch, side);
   const houses = ROW_N2.map((h) => {
     const hx = (h.x + 1) * TILE, hz = (h.y + 1) * TILE;
@@ -256,7 +256,7 @@ function evalShot2r9(px, py, zoom, pitch, side, houseScale = 15, warungScale = 2
     const s = meshSilhouette(cam, name, hx, hz, h.rot || 0, houseScale);
     return `(${h.x},${h.y}) ${s ? `sx${s.sx0}..${s.sx1} sy${s.sy0}..${s.sy1}` : 'off'}`;
   }).join(' | ');
-  const warung = meshSilhouette(cam, 'warung_kelontong_roblox', 928, 692, 0, warungScale);
+  const warung = meshSilhouette(cam, 'warung_kelontong_roblox', 848, 692, 0, warungScale);
   const signs = [[1104, 'SAYUR'], [1200, 'BUAH'], [1296, 'IKAN'], [1392, 'BUMBU']].map(([sx, l]) => `${l}(${project(cam, [sx, 74, 548])?.map(Math.round)})`).join(' ');
   const trio = [[px * TILE, 'Sari'], [wulanX * TILE, 'Wulan'], [bramX * TILE, 'Bram']].map(([x, l]) => {
     const h = project(cam, [x, 34, py * TILE]), f = project(cam, [x, 0, py * TILE]);
@@ -337,6 +337,18 @@ else if (mode === 'shot2v-new') {
   evalShot2(34, 21, 0.80, 35, 20, 17);
   console.log('--- house scale 17, player (36,21) ---');
   evalShot2(36, 21, 0.80, 35, 20, 17);
+} else if (mode === 'shot2r10') {
+  // Round-10 MAP-CHANGE staging: stalls moved 48u south (cz 624), trio +
+  // player step south to y=22 to stay in front of them; warung moved west
+  // to (832,692) scale 16. Probe the new framing.
+  console.log('--- R10 baseline: player 33,22, side -30, pitch 35 ---');
+  evalShot2r9(33, 22, 0.80, 35, -30);
+  console.log('--- side -15 ---');
+  evalShot2r9(33, 22, 0.80, 35, -15);
+  console.log('--- side 0 ---');
+  evalShot2r9(33, 22, 0.80, 35, 0);
+  console.log('--- pitch 38, side -30 ---');
+  evalShot2r9(33, 22, 0.80, 38, -30);
 } else if (mode === 'shot2v-r9') {
   console.log('--- R9 baseline: player 33, side -30, pitch 35 ---');
   evalShot2r9(33, 21, 0.80, 35, -30);

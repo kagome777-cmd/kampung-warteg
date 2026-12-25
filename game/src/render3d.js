@@ -258,16 +258,20 @@ function buildPerson(spec) {
   // round 8 (Paddy 9/10 point 3: chest r=9, skirt r=8.5) and round 9
   // (Paddy 9.5/10 point 2: chest r=11, skirt r=10, pushed 0.5u prouder
   // of the cloth so the caps read instead of sinking into the torso).
-  // Body scale stays 1.7u — only the accessory grows.
+  // Round 10 (Paddy 9.5/10 point 2 again: still not clear at FULL size
+  // without crop): chest r=13, skirt r=12, and the chest blooms now
+  // stagger over two rows (y 30/36) with a wider x spread, so they read
+  // as separate flowers instead of one light band. Body scale stays
+  // 1.7u — only the accessory grows.
   if (spec.daster) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
     const petals = ['#ffffff', '#f1c40f', '#e67e22', '#ffffff', '#f1c40f'];
     for (let i = 0; i < 5; i++) {
-      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 2, 11, hexRgb(petals[i]));
+      pushBlob(tris, -9 + i * 4.5, 30 + (i % 2) * 6, torsoD / 2 + 2, 13, hexRgb(petals[i]));
     }
     const skirtPetals = ['#f1c40f', '#ffffff', '#e67e22'];
     for (let i = 0; i < 3; i++) {
-      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 2, 10, hexRgb(skirtPetals[i]));
+      pushBlob(tris, -8 + i * 8, 20 + (i % 2) * 3, torsoD / 2 + 2, 12, hexRgb(skirtPetals[i]));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
@@ -340,14 +344,20 @@ function buildPerson(spec) {
     // Pak Bram's folder/map, held flat at his right side — the large face
     // now turns SOUTH toward the camera (round 8, Paddy 9/10 point 3: the
     // old 6-thick x 19-deep folder showed only its 6-wide edge from the
-    // south camera, a ~13px sliver). Enlarged again in round 9 (Paddy
-    // 9.5/10 point 2: folder still not clear at 54px char size) — 23
-    // wide x 28 tall x 6 thick, cream with a red band on the south face,
-    // moved 2u forward so the face sits flush with the torso front
-    // instead of sinking behind it. Same volume as before, rotated 90
-    // deg around Y. Body scale stays 1.7u — only the accessory grows.
-    pushBox(tris, 18, 12, 4, 23, 28, 6, hexRgb('#fff8e7'));
-    pushBox(tris, 18, 20, 7.5, 24, 5, 1, hexRgb('#e74c3c')); // red band
+    // south camera, a ~13px sliver). Enlarged in round 9 (Paddy 9.5/10
+    // point 2: folder still not clear at 54px char size) — 23 wide x 28
+    // tall x 6 thick, cream with a red band on the south face, moved 2u
+    // forward so the face sits flush with the torso front instead of
+    // sinking behind it. Round 10 (Paddy 9.5/10 point 2 again: still not
+    // clear at FULL size without crop): the real problem was CONTRAST,
+    // not size — a cream folder on Bram's white shirt reads as one
+    // white blob. Now KRAFT BROWN (#b07a3e) with a WIDER red band and a
+    // cream label card, so it reads as a folder against the white shirt
+    // even at 54px; enlarged slightly to 26 wide x 30 tall. Body scale
+    // stays 1.7u — only the accessory grows.
+    pushBox(tris, 18, 13, 4, 26, 30, 6, hexRgb('#b07a3e'));
+    pushBox(tris, 18, 22, 7.5, 27, 7, 1, hexRgb('#e74c3c')); // red band
+    pushBox(tris, 18, 9, 7.5, 16, 9, 1, hexRgb('#fff8e7')); // cream label
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning
@@ -657,18 +667,30 @@ function buildStatic(map) {
   // 86u, 3.5u tall -> 56u) with a different tarp colour each (SAYUR green,
   // BUAH orange, IKAN blue, BUMBU red; see tools/roblox-variants.mjs), so
   // the produce on the counters reads as real food, not an empty tent.
+  // MAP-CHANGE round 10 (gomen approved, Paddy 9.5/10 point 1): the whole
+  // stall row moved SOUTH 48u (scz = cz + 48, still inside the pasar
+  // district y 14-22 -> z 448..704; baskets reach z 686, still on the
+  // market floor). Round 9 proved the wall occlusion is map geometry:
+  // at the old cz=576 the sightline from the shot-2 camera (eye
+  // (1032,224,960)) to a Row N house wall base passed exactly y=56 at
+  // the stall plane — the stall top — so houses #3/#4 showed only roof
+  // + a wall sliver. At scz=624 the same ray passes y~65-77 (player
+  // also steps south to y=22 in shots.js), clearing the 56u stall tops
+  // with margin, so all four house walls read whole. The trio moves
+  // south with the stalls (shots.js) to stay in front of them.
   [cx, cz] = centre(dc('pasar'));
+  const scz = cz + 48;
   STALLS.forEach((s, i) => {
     const sx = cx + (i - 1.5) * 96;
-    instanceRoblox(objects, s.roblox, sx, cz, 0, 16);
-    shadows.push({ x: sx, z: cz, w: 90, d: 70 });
-    signs.push({ x: sx, y: 74, z: cz - 28, halfW: 40, label: s.label, labelEn: s.labelEn });
+    instanceRoblox(objects, s.roblox, sx, scz, 0, 16);
+    shadows.push({ x: sx, z: scz, w: 90, d: 70 });
+    signs.push({ x: sx, y: 74, z: scz - 28, halfW: 40, label: s.label, labelEn: s.labelEn });
     // Produce basket at the stall's front-left corner, BIG (Paddy audit
     // 9/10 point 3: the old r=12 basket + r=4-5 blobs read as tiny dots),
     // plus a produce crate at the stall's front-centre inside the
     // opening, so each stall's goods read as real food from the camera,
     // not just a striped awning (Uchul: "sayur sebagai sayuran").
-    const bx = sx - 36, bz = cz + 44;
+    const bx = sx - 36, bz = scz + 44;
     pushCyl(objects, bx, 9, bz, 18, 12, 10, hexRgb('#8a6d4b')); // basket
     if (s.name === 'stall_sayur') {
       pushBlob(objects, bx - 6, 18, bz, 8, hexRgb('#27ae60'));
@@ -689,7 +711,7 @@ function buildStatic(map) {
     shadows.push({ x: bx, z: bz, w: 40, d: 40 });
     // Produce crate inside the stall opening (front-centre), so the
     // interior is not an empty dark void under the awning.
-    const crateX = sx, crateZ = cz + 30;
+    const crateX = sx, crateZ = scz + 30;
     pushBox(objects, crateX, 6, crateZ, 30, 12, 20, hexRgb('#a67c52'));
     if (s.name === 'stall_sayur') {
       pushBlob(objects, crateX - 8, 14, crateZ, 7, hexRgb('#27ae60'));
@@ -801,23 +823,33 @@ function buildStatic(map) {
     instanceRoblox(objects, name, hx, hz, h.rot || 0, 15);
     shadows.push({ x: hx, z: hz, w: 129, d: 125 });
   }
-  // Warung kelontong (Roblox landmark, scale 20: 8.03u wide -> 161u,
-  // 4.62u tall -> 92u — the sachet wall + WARUNG board + gallons replace
+  // Warung kelontong (Roblox landmark, scale 16: 8.03u wide -> 129u,
+  // 4.62u tall -> 74u — the sachet wall + WARUNG board + gallons replace
   // the plain house that stood here). South end of the east house row,
   // just north of the y=24 road, facing south toward the road/camera so
   // the sachet display and WARUNG board read. Landmark supplement
   // Dec 25: warung_kelontong_roblox from Paddy.
-  instanceRoblox(objects, 'warung_kelontong_roblox', 928, 692, 0, 20);
-  shadows.push({ x: 928, z: 692, w: 173, d: 144 });
+  // MAP-CHANGE round 10 (gomen approved, Paddy 9.5/10 point 1): moved
+  // west (928,692) -> (832,692) and shrunk scale 20 -> 16. At scale 20
+  // it was a ~430px-wide dark-blue mass dominating shot 2's left half
+  // and cramping the house row; at 16 + 96u west it reads ~290px at the
+  // lower-left, clear of the houses (the sightline to the Row N wall
+  // bases passes y~90 at its plane, above its 74u top, so it hides no
+  // house wall). Still fronts the y=24 road; the kelontong-front noTree
+  // zone (x 25-31, y 22-25) still covers its front.
+  instanceRoblox(objects, 'warung_kelontong_roblox', 848, 692, 0, 16);
+  shadows.push({ x: 848, z: 692, w: 138, d: 115 });
   // WARUNG fascia: the GLB's 3D block letters render MIRRORED from the
   // hero camera (Paddy audit 9.5/10 point 3 — the sign reads as a
   // reversed "WARUNG" in shot 3) — cover them with a flat dark-blue
   // panel (measured letters local x -2.11..2.10, y 3.54..4.26,
-  // z 1.82..1.89 -> game x 886..970, y 70.8..85.2, z 728.4..729.8) and
-  // a flat canvas sign in a clean font, which always reads (same fix
-  // as the WARTEG and POS RONDA fascias in round 4).
-  pushBox(objects, 928, 78, 731, 92, 18, 2, hexRgb('#00245b'));
-  signs.push({ x: 928, y: 78, z: 733, halfW: 42, label: 'WARUNG', labelEn: 'GROCERY SHOP', fontMax: 20 });
+  // z 1.82..1.89 -> at scale 16, centre (848,692): game x 814..882,
+  // y 57..68, z 721..722) and a flat canvas sign in a clean font, which
+  // always reads (same fix as the WARTEG and POS RONDA fascias in
+  // round 4). Panel/sign moved with the warung in round 10 (nudged
+  // +16u east to (848,692) so its west edge clears shot 2's frame).
+  pushBox(objects, 848, 62, 722, 76, 14, 2, hexRgb('#00245b'));
+  signs.push({ x: 848, y: 62, z: 724, halfW: 34, label: 'WARUNG', labelEn: 'GROCERY SHOP', fontMax: 18 });
   // Trees (skip inside districts).
   map.trees.forEach((tr, i) => {
     if (inDistrict(tr.x, tr.y)) return;

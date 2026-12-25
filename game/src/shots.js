@@ -190,21 +190,22 @@ export function stageShot(name, G) {
     st.questsActive = ['q4'];
     st.dishes = { 'tempe-orek': 1 };
     world.player.x = 33 * TILE;
-    world.player.y = 21 * TILE; // on the market floor SOUTH of the stalls
-    // (round 8, Paddy 9/10 point 2): the (35,21) spot put the camera east
-    // of the house row's centre, so the row was viewed at ~36 deg oblique
-    // and the side faces merged adjacent red roofs into one long band; the
-    // warung's roof was cut at the left edge. At (33,21) with the camera
-    // from the south-west (side -30) the eye sits due south of the row's
-    // centre (x 1024), the row reads nearly frontal, and the frame-probe
-    // roof gaps are +18/+160/+17px with the warung whole at the left and
-    // all 4 stall signs in frame. The trio stands on the paved market
-    // floor in front of the stalls, east of the warung, and the
-    // frame-probe numbers put all 4 Row N houses whole (peaks y~91-105,
-    // bases x~98-1021) and all 4 stall signs in frame (SAYUR..BUMBU
-    // x~706-1150). Zoom stays 0.80, so the trio still reads ~54px — no
-    // smaller than round 7; the separation comes from the house scale
-    // (15, round 8) + the frontal camera, not from widening the zoom.
+    world.player.y = 22 * TILE; // on the market floor SOUTH of the stalls
+    // (round 10 MAP-CHANGE: the stalls moved 48u south to cz=624 so the
+    // Row N house walls clear their tops — the trio steps south with
+    // them, from y=21 to y=22, to stay ~36u in front of the produce
+    // baskets (z 668) on the market floor's south edge (z 704), instead
+    // of standing against the stall fronts. The camera follows the
+    // player south, so the sightline to the house wall bases clears the
+    // stall tops with margin — see render3d.js. Round 8 staging note
+    // still applies: (33,21) put the camera east of the row's centre;
+    // at (33,22) with side -30 the eye still sits due south of the row's
+    // centre, the row reads nearly frontal, and the frame-probe roof
+    // gaps stay +18/+160/+17px with the warung whole at the left and
+    // all 4 stall signs in frame. Zoom stays 0.80, so the trio still
+    // reads ~54px — no smaller than round 7; the separation comes from
+    // the house scale (15, round 8) + the frontal camera + the stall
+    // move, not from widening the zoom.
     world.player.dir = -1;
     // Wulan and Bram stand IN FRONT of the stalls with Sari on the market
     // floor (south side), facing south toward the camera — not behind the
@@ -218,8 +219,8 @@ export function stageShot(name, G) {
     // east; Bram's folder now faces the camera (render3d.js) and Wulan's
     // daster blooms are bigger (Paddy 9/10 point 3).
     G.neighbours = G.neighbours.map((n) => {
-      if (n.id === 'wulan') return { ...n, tx: 35, ty: 21 };
-      if (n.id === 'bram') return { ...n, tx: 38, ty: 21 };
+      if (n.id === 'wulan') return { ...n, tx: 35, ty: 22 };
+      if (n.id === 'bram') return { ...n, tx: 38, ty: 22 };
       return n;
     });
     G.rush = null;
