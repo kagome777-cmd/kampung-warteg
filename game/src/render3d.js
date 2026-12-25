@@ -381,6 +381,42 @@ function buildStatic(map) {
   // Warteg (full scale — the heart of the kampung).
   let [cx, cz] = centre(dc('warteg'));
   building('warteg', cx, cz, 1.0, [0, -110, 120, 100], 'WARTEG', 'WARTEG STALL');
+  // Serving counter in front of the stall (Paddy audit 8.5/10: "makanan
+  // di counter tidak terlihat") — a low wooden counter south of the stall
+  // front with colourful food trays on top, so the rush cover shows the
+  // food being served, not just a bare sign board.
+  {
+    const ccx = cx, ccz = cz + 140; // z 668, just south of the stall front
+    pushBox(objects, ccx, 10, ccz, 220, 20, 24, hexRgb('#6b4a2f'));
+    pushBox(objects, ccx, 21, ccz, 224, 2, 28, hexRgb('#8a6d4b')); // counter top
+    // Food trays, BIG and unmistakably food-shaped (Uchul correction:
+    // "Nasi/Sayur bentuk makanan, bukan orang") — a wide rice bowl with a
+    // white rice dome, a leafy vegetable basket, four smaller dishes, and
+    // a rice pot overflowing at the end. The old r=9 bowls + r=6 mounds
+    // read as tiny dots / little people at screenshot size.
+    // Rice bowl: wide shallow bowl + white dome mound.
+    pushCyl(objects, ccx - 88, 26, ccz, 13, 7, 8, hexRgb('#f5efe0'));
+    pushBlob(objects, ccx - 88, 32, ccz, 9, hexRgb('#fff8e7')); // rice dome
+    pushBlob(objects, ccx - 88, 36, ccz, 5, hexRgb('#ffffff'));
+    // Vegetable basket: brown basket + leafy green pile.
+    pushCyl(objects, ccx - 52, 26, ccz, 12, 7, 8, hexRgb('#8a6d4b'));
+    pushBlob(objects, ccx - 56, 32, ccz, 6, hexRgb('#27ae60'));
+    pushBlob(objects, ccx - 48, 32, ccz, 6, hexRgb('#2ecc71'));
+    pushBlob(objects, ccx - 52, 36, ccz, 5, hexRgb('#1e8449'));
+    // Four smaller dishes: orange sayur lodeh, yellow tempe, red sambal,
+    // brown ayam — each a bowl + a coloured food mound.
+    const foods = ['#e67e22', '#f1c40f', '#e74c3c', '#8a5a3c'];
+    for (let i = 0; i < 4; i++) {
+      const fx = ccx - 14 + i * 28;
+      pushCyl(objects, fx, 26, ccz, 12, 7, 8, hexRgb('#f5efe0')); // bowl
+      pushBlob(objects, fx, 32, ccz, 8, hexRgb(foods[i])); // food mound
+    }
+    // Rice pot at the right end: brown pot with a white rice dome
+    // overflowing the top, so "nasi" reads even from a distance.
+    pushCyl(objects, ccx + 98, 28, ccz, 11, 12, 8, hexRgb('#5a3d26'));
+    pushBlob(objects, ccx + 98, 36, ccz, 8, hexRgb('#fff8e7'));
+    shadows.push({ x: ccx, z: ccz, w: 230, d: 34 });
+  }
   // Mosque (full scale). Sign lowered to y 45 (from 105) so the label
   // projects below the top HUD bar AND below the rush banner in the rush
   // shot instead of being cut by either; the hall face carries it.
@@ -391,6 +427,12 @@ function buildStatic(map) {
   // behind it; the post is open (no roof), so the label reads as a signpost.
   [cx, cz] = centre(dc('ronda'));
   building('ronda', cx, cz, 1.0, [0, 63, 75, 55], 'POS RONDA', 'NIGHT POST');
+  // Lantern beside the post (Paddy audit 8.5/10: show Sobri and the ronda
+  // activity) — a lamp that glows at night so the post reads as a lived-in
+  // night watch, not an empty sign.
+  instanceAsset(objects, 'lamp', cx + 70, cz + 30, 0, 1.0);
+  shadows.push({ x: cx + 70, z: cz + 30, w: 18, d: 18 });
+  glow.push({ x: cx + 70, y: 60, z: cz + 30 });
   // Bengkel: workshop (west, 0.7) + coffee shop (east, 0.7).
   [cx, cz] = centre(dc('bengkel'));
   building('workshop', cx - 75, cz, 0.7, [0, 83, 70, 70], 'BENGKEL', 'WORKSHOP & CAFÉ');
@@ -402,6 +444,28 @@ function buildStatic(map) {
     instanceAsset(objects, s.name, sx, cz, 0, 1.0);
     shadows.push({ x: sx, z: cz, w: 92, d: 72 });
     signs.push({ x: sx, y: 74, z: cz - 28, halfW: 40, label: s.label, labelEn: s.labelEn });
+    // Produce basket at the stall's front-left corner, so each stall's
+    // goods read as real produce from the camera, not just a striped
+    // awning (Uchul: "sayur sebagai sayuran").
+    const bx = sx - 36, bz = cz + 44;
+    pushCyl(objects, bx, 6, bz, 12, 8, 8, hexRgb('#8a6d4b')); // basket
+    if (s.name === 'stall_sayur') {
+      pushBlob(objects, bx - 4, 12, bz, 5, hexRgb('#27ae60'));
+      pushBlob(objects, bx + 4, 12, bz, 5, hexRgb('#2ecc71'));
+      pushBlob(objects, bx, 15, bz, 4, hexRgb('#1e8449'));
+    } else if (s.name === 'stall_buah') {
+      pushBlob(objects, bx - 4, 12, bz, 5, hexRgb('#e67e22'));
+      pushBlob(objects, bx + 4, 12, bz, 5, hexRgb('#e74c3c'));
+      pushBlob(objects, bx, 15, bz, 4, hexRgb('#f1c40f'));
+    } else if (s.name === 'stall_ikan') {
+      pushBox(objects, bx, 11, bz, 16, 4, 6, hexRgb('#7fb5d4'));
+      pushBox(objects, bx, 14, bz, 14, 3, 5, hexRgb('#5a8ab0'));
+    } else { // stall_bumbu — spice jars
+      pushCyl(objects, bx - 5, 12, bz, 3.5, 8, 6, hexRgb('#b03a2e'));
+      pushCyl(objects, bx + 1, 12, bz, 3.5, 8, 6, hexRgb('#d9a441'));
+      pushCyl(objects, bx + 6, 12, bz, 3.5, 8, 6, hexRgb('#8a5a3c'));
+    }
+    shadows.push({ x: bx, z: bz, w: 28, d: 28 });
   });
   // Lapangan: football field — mowed stripes, white lines, goals.
   {
@@ -453,6 +517,17 @@ function buildStatic(map) {
       pushBox(objects, bx0 + 4, 20, pz, 5, 12, 5, hexRgb(PAL.bridgeDark));
       pushBox(objects, bx1 - 4, 20, pz, 5, 12, 5, hexRgb(PAL.bridgeDark));
     }
+    // Deck props (Paddy audit 8.5/10: "deck jembatan kosong mendominasi")
+    // — crates and a basket at the east edge and a lamp at the west edge,
+    // so the wide deck reads as a used crossing, not an empty brown slab.
+    pushBox(objects, bx1 - 24, 10, bz0 + 30, 24, 20, 24, hexRgb(PAL.wood));
+    pushBox(objects, bx1 - 24, 10, bz0 + 62, 20, 16, 20, hexRgb(PAL.woodLight));
+    pushBox(objects, bx1 - 24, 26, bz0 + 62, 16, 8, 16, hexRgb(PAL.wood));
+    pushCyl(objects, bx1 - 26, 9, bz1 - 34, 10, 12, 8, hexRgb('#8a6d4b'));
+    pushBlob(objects, bx1 - 26, 17, bz1 - 34, 6, hexRgb('#4e8a3e'));
+    instanceAsset(objects, 'lamp', bx0 + 22, bz0 + 34, 0, 1.0);
+    shadows.push({ x: bx1 - 24, z: bz0 + 46, w: 30, d: 70 });
+    glow.push({ x: bx0 + 22, y: 60, z: bz0 + 34 });
     shadows.push({ x: bcx, z: bcz, w: bx1 - bx0 + 8, d: bz1 - bz0 + 8 });
   }
   // Rowboat moored west of the bridge (fills the wide river band in the
@@ -472,8 +547,16 @@ function buildStatic(map) {
     if (inDistrict(h.x, h.y) || inDistrict(h.x + 1, h.y + 1)) continue;
     const name = HOUSE_VARIANT[h.color] || 'house_a';
     const hx = (h.x + h.w / 2) * TILE, hz = (h.y + h.h / 2) * TILE;
-    instanceAsset(objects, name, hx, hz, 0, 0.65);
-    shadows.push({ x: hx, z: hz, w: 74, d: 60 });
+    // 1.5x scale (Paddy design spec, locked: character 1.7 units, house
+    // 6-8 units wide, roof 4.5 units high — at 1.5x the roof sits at
+    // ~4.4 units against a 1.7-unit character; width 4.5-5.4 units is the
+    // asset's aspect, up from 3-3.6 at the old 0.65). Row A houses face
+    // north (rot PI) toward the road; Row B face south. The rows are
+    // spaced 4+ tiles apart in world.js so the 144-174-wide houses never
+    // overlap each other or sit on a road.
+    instanceAsset(objects, name, hx, hz, h.rot || 0, 1.5);
+    const fp = FOOTPRINT[name] || [105, 85];
+    shadows.push({ x: hx, z: hz, w: fp[0] * 1.5 + 12, d: fp[1] * 1.5 + 12 });
   }
   // Trees (skip inside districts).
   map.trees.forEach((tr, i) => {

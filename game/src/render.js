@@ -17,6 +17,75 @@ import {
   PAL, buildStatic, buildPerson, placePerson, pushTri, pushQuad, pushBox, pushBlob, BIKE_TRIS,
 } from './render3d.js';
 
+// Font: Noto Sans (clean, readable) with graceful fallbacks — the old
+// plain `sans-serif` resolved to DejaVu on Linux, which reads wide and
+// clunky (Uchul correction: "font jelek, ganti"). Canvas text and the DOM
+// share this stack so HUD, signs, tags and bubbles all match.
+const FONT = "'Noto Sans','Liberation Sans','Segoe UI','Trebuchet MS',Verdana,sans-serif";
+
+// Food glyphs for order bubbles (Uchul correction: "Nasi/Sayur bentuk
+// makanan, bukan orang") — the bubble shows the dish as a tiny food
+// pictogram next to the word, so an order reads as food, not just a label
+// on a person. Kind + mound colour by the dish's first word.
+function foodIconFor(short) {
+  switch (short) {
+    case 'Nasi': return ['bowl', '#fff8e7'];
+    case 'Sayur': return ['leaf', '#27ae60'];
+    case 'Ayam': return ['drum', '#a0522d'];
+    case 'Mie': return ['bowl', '#f1c40f'];
+    case 'Tempe': return ['block', '#8a6d4b'];
+    case 'Soto': return ['bowl', '#e67e22'];
+    case 'Es': return ['glass', '#5dade2'];
+    case 'Kopi': return ['glass', '#6b4a2f'];
+    default: return ['bowl', '#f1c40f'];
+  }
+}
+function drawFoodIcon(ctx, cx, cy, kind, col, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (kind === 'bowl') {
+    // White bowl (lower half-disc) + coloured food mound (upper dome).
+    ctx.fillStyle = '#f5efe0';
+    ctx.beginPath(); ctx.arc(0, 1, r * 0.95, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.6, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = '#8a6d4b'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 1, r * 0.95, 0, Math.PI); ctx.stroke();
+  } else if (kind === 'leaf') {
+    // Leafy vegetables: three green leaves + a pale stem.
+    ctx.fillStyle = '#1e8449';
+    ctx.beginPath(); ctx.arc(-r * 0.45, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.45, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2ecc71';
+    ctx.beginPath(); ctx.arc(0, -r * 0.45, r * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#a8e6a1'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, r * 0.4); ctx.lineTo(0, r * 0.9); ctx.stroke();
+  } else if (kind === 'drum') {
+    // Chicken drumstick: brown meat oval + white bone.
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.ellipse(-r * 0.15, r * 0.1, r * 0.65, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(r * 0.35, -r * 0.2); ctx.lineTo(r * 0.8, -r * 0.6); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(r * 0.85, -r * 0.65, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'glass') {
+    // Drink glass: coloured trapezoid + white foam top.
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.6, -r * 0.7); ctx.lineTo(r * 0.6, -r * 0.7);
+    ctx.lineTo(r * 0.45, r * 0.8); ctx.lineTo(-r * 0.45, r * 0.8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-r * 0.6, -r * 0.85, r * 1.2, r * 0.3);
+  } else { // 'block' — tempe: brown block with a pale cut face.
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.roundRect(-r * 0.7, -r * 0.5, r * 1.4, r, 2); ctx.fill();
+    ctx.fillStyle = '#d9c39a';
+    ctx.beginPath(); ctx.roundRect(-r * 0.7, -r * 0.5, r * 1.4, r * 0.4, 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ---------- tiny 3D math ----------
 function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
 function vdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -40,9 +109,12 @@ const SUN = vnorm([0.45, 0.85, 0.55]);
 const NEAR = 2;
 
 // Camera: south of the player, looking north, ~50° down, 55° vertical FOV.
-function makeCamera(player, W, H) {
-  const eye = [player.x, 380, player.y + 250];
-  const target = [player.x, 0, player.y - 70];
+// zoom < 1 moves the camera closer (same angle) so staged shots read
+// bigger: characters and the motorbike stop being tiny blocks at 1280px.
+// Live play always uses zoom 1.
+function makeCamera(player, W, H, zoom = 1) {
+  const eye = [player.x, 380 * zoom, player.y + 250 * zoom];
+  const target = [player.x, 0, player.y - 70 * zoom];
   const f = vnorm(vsub(target, eye));
   const r = vnorm(vcross(f, [0, 1, 0]));
   const u = vcross(r, f);
@@ -166,7 +238,7 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = '#222';
     ctx.stroke();
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 10px sans-serif';
+    ctx.font = 'bold 10px ' + FONT;
     ctx.textAlign = 'left';
     ctx.fillText('PETA KAMPUNG / MAP', mx, my - 8);
     ctx.restore();
@@ -181,7 +253,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(bx - 10, by - 34, bw + 20, 84);
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 14px sans-serif';
+    ctx.font = 'bold 14px ' + FONT;
     ctx.textAlign = 'center';
     ctx.fillText(`MEMANCING: ${fishing.fish.name} — tekan SPASI di zona hijau!`, canvas.width / 2, by - 14);
     ctx.fillStyle = '#33506b';
@@ -192,7 +264,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#f1c40f';
     ctx.fillRect(bx + fishing.pos * bw - 3, by - 4, 6, bh + 8);
     ctx.fillStyle = '#fff';
-    ctx.font = '12px sans-serif';
+    ctx.font = '12px ' + FONT;
     ctx.fillText(`Percobaan ${fishing.tries + 1}/3`, canvas.width / 2, by + bh + 20);
   }
 
@@ -200,7 +272,12 @@ export function createRenderer(canvas) {
     const { world, neighbours, customers, toasts, fishing } = view;
     const { map, state, player } = world;
     const W = canvas.width, H = canvas.height;
-    const cam = makeCamera(player, W, H);
+    const cam = makeCamera(player, W, H, view.camZoom || 1);
+    // charScale > 1 (staged shots only) enlarges every person relative to
+    // the buildings, so kerudung/apron/peci/sash read at screenshot size
+    // instead of the whole neighbour collapsing into one coloured block
+    // (Paddy audit 8.5/10: "karakter masih terbaca balok berwarna").
+    const cs = view.charScale || 1;
     const light = daylight(state.clock);
     const hour = hourOf(state.clock);
     const dusk = hour >= 17 && hour < 19.5;
@@ -284,7 +361,7 @@ export function createRenderer(canvas) {
       };
       const tris = personFor(spec);
       const px = n.tx * TILE + 16, pz = n.ty * TILE + 16;
-      const sc = st.scale || 1.15;
+      const sc = (st.scale || 1.15) * cs;
       placePerson(dyn, tris, px, pz, 0, sc);
       dynShadows.push({ x: px, z: pz, w: 30, d: 18 });
       nameSpots.push({ x: px, y: 53 * sc + 6, z: pz, name: n.name });
@@ -308,9 +385,9 @@ export function createRenderer(canvas) {
           headband: a.headband || null, strawHat: !!a.strawHat,
           phase: 0, moving: false,
         });
-        placePerson(dyn, tris, c.x, c.y, 0, 1.15);
+        placePerson(dyn, tris, c.x, c.y, 0, 1.15 * cs);
         dynShadows.push({ x: c.x, z: c.y, w: 30, d: 18 });
-        bubbleSpots.push({ x: c.x, y: 62, z: c.y, short: c.short || '?', patience: c.patience });
+        bubbleSpots.push({ x: c.x, y: 53 * 1.15 * cs + 8, z: c.y, short: c.short || '?', patience: c.patience });
       }
     }
     // Player Sari (apron, pink kerudung scarf; faces her walking direction).
@@ -325,16 +402,32 @@ export function createRenderer(canvas) {
       const ptx = Math.floor(player.x / TILE), pty = Math.floor(player.y / TILE);
       const groundY = tileAt(map, ptx, pty) === T_BRIDGE ? 8 : 0;
       if (state.onBike) {
-        // Motorbike under Sari, facing her direction. 1.5x scale: the old
-        // 34-unit bike was ~0.6x Sari's height and hid behind her body;
-        // at 1.5x it reads as a real motorbike from the follow camera.
-        placeBike(dyn, player.x, player.y, player.dir >= 0 ? 0 : Math.PI, 1.5, groundY);
-        placePerson(dyn, tris, player.x, player.y, rotY, 1.15, groundY + 6);
+        // Motorbike under Sari. 2.2x scale: at 1.5x the 34-unit bike was
+        // still mostly hidden behind Sari's body and its wheels read as
+        // ~6px dots (Paddy audit 8.5/10: "motor masih kecil dan tertutup
+        // Sari, roda/jok/stang tidak kebaca"). At 2.2x the wheels stick
+        // out ~26 units on each side of her. view.bikeRotY (staged shots
+        // only) turns the bike to a 3/4 angle so the front wheel, tank and
+        // handlebars all read instead of a flat side profile.
+        const bikeRot = view.bikeRotY != null ? view.bikeRotY : (player.dir >= 0 ? 0 : Math.PI);
+        placeBike(dyn, player.x, player.y, bikeRot, 2.2, groundY);
+        placePerson(dyn, tris, player.x, player.y, bikeRot + Math.PI / 2, 1.15 * cs, groundY + 6);
       } else {
-        placePerson(dyn, tris, player.x, player.y, rotY, 1.15, groundY);
+        placePerson(dyn, tris, player.x, player.y, rotY, 1.15 * cs, groundY);
       }
       dynShadows.push({ x: player.x, z: player.y, w: 30, d: 18 });
-      nameSpots.push({ x: player.x, y: 53 * 1.15 + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
+      nameSpots.push({ x: player.x, y: 53 * 1.15 * cs + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
+    }
+    // Parked motorbike (Uchul correction: "Sari tanpa motor/sepeda") —
+    // staged shots where Sari is on foot (rush, ronda-night) park her bike
+    // beside her so she is always seen WITH a vehicle, never without one.
+    // view.parkedBike = {x, z, rotY}; same 2.2x scale as the ridden bike.
+    if (view.parkedBike && !state.onBike) {
+      const pb = view.parkedBike;
+      const ptx2 = Math.floor(pb.x / TILE), pty2 = Math.floor(pb.z / TILE);
+      const gy2 = tileAt(map, ptx2, pty2) === T_BRIDGE ? 8 : 0;
+      placeBike(dyn, pb.x, pb.z, pb.rotY || 0, 2.2, gy2);
+      dynShadows.push({ x: pb.x, z: pb.z, w: 30, d: 18 });
     }
     // Water shimmer streaks on the river (animated).
     for (let i = 0; i < 10; i++) {
@@ -363,7 +456,7 @@ export function createRenderer(canvas) {
     // instead of rebuilding `rgb(...)` for every tri every frame.
     const lq = Math.round(lightF * 40);
     const duskBit = dusk ? 1 : 0;
-    const wr = dusk ? 1.09 : 1, wb = dusk ? 0.9 : 1;
+    const wr = dusk ? 1.15 : 1, wb = dusk ? 0.84 : 1;
     const fBase = lightF * (dusk ? 1.06 : 1);
     function fillFor(r, g, b, shade) {
       const sq = Math.round(shade * 40);
@@ -539,9 +632,9 @@ export function createRenderer(canvas) {
       }
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.font = `bold ${fs}px ${FONT}`;
       const wLabel = ctx.measureText(s.label).width;
-      ctx.font = `${Math.max(8, fs * 0.62)}px sans-serif`;
+      ctx.font = `${Math.max(8, fs * 0.62)}px ${FONT}`;
       const wEn = ctx.measureText(s.labelEn || '').width;
       const bw = Math.max(wLabel, wEn) + 14;
       const bh = fs + Math.max(8, fs * 0.62) + 12;
@@ -553,16 +646,16 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#333';
-      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.font = `bold ${fs}px ${FONT}`;
       ctx.fillText(s.label, sx, sy - bh / 2 + fs + 2);
       ctx.fillStyle = '#666';
-      ctx.font = `${Math.max(8, fs * 0.62)}px sans-serif`;
+      ctx.font = `${Math.max(8, fs * 0.62)}px ${FONT}`;
       ctx.fillText(s.labelEn || '', sx, sy + bh / 2 - 4);
       ctx.restore();
     }
     // Name labels.
     ctx.save();
-    ctx.font = 'bold 12px sans-serif';
+    ctx.font = 'bold 12px ' + FONT;
     ctx.textAlign = 'center';
     // Skip tags that would be cut off at the frame edges (Paddy audit 8/10:
     // "Mbak Wulan" and "Bu Tini" tags clipped at the top of shots 3 and 4)
@@ -582,28 +675,40 @@ export function createRenderer(canvas) {
       ctx.fillText(n.name, p[0], p[1]);
     }
     ctx.restore();
-    // Order bubbles + patience bars.
+    // Order bubbles + patience bars. The bubble is a pill sized to the
+    // full order word — the old fixed r=13 circle clipped "Sayur" to
+    // "Sayu" and "Tempe" to "Temp" (Paddy audit 8.5/10: bubble terbaca
+    // terpotong). The short word is now the full first word of the recipe
+    // (see main.js / shots.js), never sliced.
     for (const b of bubbleSpots) {
       const p = project(cam, toCam(cam, [b.x, b.y, b.z]));
       if (!p) continue;
+      ctx.font = 'bold 10px ' + FONT;
+      const tw = ctx.measureText(b.short).width;
+      // Food glyph + word: the pill is icon + gap + text + padding.
+      const [kind, col] = foodIconFor(b.short);
+      const iw = 15, gap = 4, pad = 7;
+      const bw = pad * 2 + iw + gap + tw, bh = 20;
+      const bx = p[0] - bw / 2, by = p[1] - bh / 2;
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(p[0], p[1], 13, 0, Math.PI * 2);
+      ctx.roundRect(bx, by, bw, bh, 10);
       ctx.fill();
       ctx.strokeStyle = '#333';
       ctx.stroke();
+      drawFoodIcon(ctx, bx + pad + iw / 2, p[1], kind, col, 6.5);
       ctx.fillStyle = '#333';
-      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(b.short, bx + pad + iw + gap, p[1] + 3);
       ctx.textAlign = 'center';
-      ctx.fillText(b.short, p[0], p[1] + 3);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
-      ctx.fillRect(p[0] - 14, p[1] + 16, 28, 4);
+      ctx.fillRect(p[0] - 14, p[1] + bh / 2 + 4, 28, 4);
       ctx.fillStyle = b.patience > 10 ? '#2ecc71' : '#e74c3c';
-      ctx.fillRect(p[0] - 14, p[1] + 16, Math.max(0, 28 * (b.patience / 30)), 4);
+      ctx.fillRect(p[0] - 14, p[1] + bh / 2 + 4, Math.max(0, 28 * (b.patience / 30)), 4);
     }
     // Toasts (floating world text above the player).
     ctx.save();
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = 'bold 13px ' + FONT;
     ctx.textAlign = 'center';
     for (const toast of toasts || []) {
       const p = project(cam, toCam(cam, [player.x, 70 + toast.age * 6, player.y]));
@@ -636,7 +741,7 @@ export function createRenderer(canvas) {
       ctx.fillRect(0, 0, W, H);
     }
     if (dusk) {
-      ctx.fillStyle = 'rgba(255, 140, 60, 0.16)';
+      ctx.fillStyle = 'rgba(255, 140, 60, 0.24)';
       ctx.fillRect(0, 0, W, H);
     }
     drawMinimap(world, view);

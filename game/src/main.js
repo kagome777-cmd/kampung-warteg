@@ -122,6 +122,10 @@ function updateHUD() {
   }).filter(Boolean);
   hud.quests.textContent = active.length ? `Misi: ${active.join(' • ')}` : 'Misi: —';
   hud.hint.textContent = contextHint();
+  // When a panel is open the panel's own "Tutup (Esc)" button is the close
+  // affordance — the bottom hint saying "Esc: tutup panel" doubles it
+  // (Paddy audit 8.5/10: "instruksi Esc dobel"). Hide the hint entirely.
+  hud.hint.style.display = hud.hint.textContent ? 'block' : 'none';
   if (G.rush) {
     hud.rush.textContent = `RUSH ${Math.ceil(G.rush.left)} dtk • tersaji ${G.rush.served} • Rp${G.rush.earned.toLocaleString('id-ID')}`;
     hud.rush.style.display = 'block';
@@ -175,7 +179,7 @@ function deliverableQuest() {
 }
 
 function contextHint() {
-  if (G.panel) return 'Esc: tutup panel';
+  if (G.panel) return '';
   if (G.fishing.active) return 'SPASI / klik: tangkap ikan!';
   const n = nearestNeighbour();
   if (n) return `E: Bicara dengan ${n.name}`;
@@ -411,7 +415,7 @@ function startRushNow() {
     x: (8.5 + (i % 3) * 2.5) * TILE,
     y: (14.5 + Math.floor(i / 3) * 2) * TILE,
     shirt: ['#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085'][i % 5],
-    short: recipeById(c.recipeId).name.split(' ')[0].slice(0, 4),
+    short: recipeById(c.recipeId).name.split(' ')[0],
     patience: c.patience,
   }));
   audio.bell();
@@ -556,7 +560,7 @@ function stepClock(dt) {
       x: (8.5 + (i % 3) * 2.5) * TILE,
       y: (14.5 + Math.floor(i / 3) * 2) * TILE,
       shirt: ['#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085'][i % 5],
-      short: recipeById(c.recipeId).name.split(' ')[0].slice(0, 4),
+      short: recipeById(c.recipeId).name.split(' ')[0],
       patience: c.patience,
     }));
     if (res === 'done') {
@@ -606,7 +610,7 @@ function handleActions() {
         if (d < bestD) { best = c; bestD = d; }
       }
       if (best) {
-        const want = G.rush.customers.find((x) => !x.served && recipeById(x.recipeId).name.split(' ')[0].slice(0, 4) === best.short);
+        const want = G.rush.customers.find((x) => !x.served && recipeById(x.recipeId).name.split(' ')[0] === best.short);
         if (want) serveOne(want.recipeId);
       }
     }
@@ -725,6 +729,10 @@ if (!loadGame()) $('btnContinue').disabled = true;
 function runShot(name) {
   const scene = stageShot(name, G);
   G.screen = scene.screen;
+  // Shot-scoped DOM tweaks live in CSS under body.shot-<name> (rush banner
+  // to the bottom so it never covers the MASJID sign; dialogue panel
+  // smaller and at the bottom for ronda-night).
+  document.body.classList.add(`shot-${name}`);
   if (name === 'title') panels.title.classList.add('open');
   else panels.title.classList.remove('open');
   if (name === 'market') showPanel('shop');
@@ -736,7 +744,7 @@ function runShot(name) {
   function paint() {
     updateHUD();
     renderer.draw(
-      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing },
+      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing, camZoom: G.camZoom, charScale: G.charScale, bikeRotY: G.bikeRotY, parkedBike: G.parkedBike },
       G.screen,
       G.time,
     );
@@ -769,7 +777,7 @@ function runGame() {
     if (saveTimer % 10 === 0 && G.panel === 'cook') renderCook();
     updateHUD();
     renderer.draw(
-      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing },
+      { world, neighbours: G.neighbours, customers: G.customers, toasts: G.toasts, fishing: G.fishing, camZoom: 1, charScale: 1, bikeRotY: null, parkedBike: null },
       G.screen,
       G.time,
     );

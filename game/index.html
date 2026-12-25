@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kampung Warteg — 7 Districts, 12 Quests, 18 Recipes, 2 Endings</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b1d; font-family: system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b1d; font-family: 'Noto Sans', 'Liberation Sans', 'Segoe UI', system-ui, sans-serif; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #hud {
@@ -22,6 +22,12 @@
     background: #b03a2e; color: #fff; padding: 6px 16px; border-radius: 16px; font-weight: bold;
     display: none; z-index: 5; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
   }
+  /* Shot-scoped tweaks (body.shot-<name>, set in runShot). Rush banner to
+     the bottom so it never covers the MASJID sign at the top of the cover
+     frame (Paddy audit 8.5/10). Dialogue panel smaller and at the bottom
+     for ronda-night so Sobri and the POS RONDA sign stay visible. */
+  body.shot-rush #hudRush { top: auto; bottom: 48px; }
+  body.shot-ronda-night #panelDialogue { top: auto; bottom: 64px; transform: translateX(-50%); width: min(440px, 90vw); }
   #hudHint {
     position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
     background: rgba(0,0,0,0.65); color: #ffe9a8; padding: 5px 14px; border-radius: 14px;

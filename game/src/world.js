@@ -56,15 +56,45 @@ export function buildMap(seed) {
     for (let x = Math.min(cx, 15); x <= Math.max(cx, 15); x++) road(x, cy);
     for (let y = Math.min(cy, 24); y <= Math.max(cy, 24); y++) road(cx, y);
   }
-  // Houses (solid) scattered on grass, never on roads/river/districts.
-  for (let i = 0; i < 26; i++) {
-    const x = intBetween(rnd, 2, MAP_W - 4);
-    const y = intBetween(rnd, 2, MAP_H - 4);
-    if (tiles[y * MAP_W + x] !== T_GRASS) continue;
-    if (districtAt(x, y) || districtAt(x + 1, y) || districtAt(x, y + 1)) continue;
-    houses.push({ x, y, w: 2, h: 2, color: ['#c96f4a', '#7d9b6a', '#b5533c', '#8a6d4b'][i % 4] });
+  // Houses in rows facing the roads (Paddy design spec: "rumah berderet
+  // menghadap jalan/gang", scale locked: character 1.7 units, house 6-8
+  // units wide, roof 4.5 units high — the 1.5x render scale puts the roof
+  // at ~4.4 units against a 1.7-unit character). The rows run along the
+  // north-south roads (x=31 west side, x=15 both sides) and the far-east
+  // stretch of the main east-west road (y=24 south side).
+  // the same every run. A plot is placed only if its 2x2 block is plain
+  // grass outside every district — if a plot ever fails, it is skipped.
+  // REVISED: the y=24 rows in front of the warteg sat right in the cover
+  // shot's camera path and hid the counter, customers and Sari's parked
+  // bike — so the rows now run along the north-south roads and the
+  // far-east stretch of the main road instead. rot: 0 = faces south,
+  // PI = north, PI/2 = east, -PI/2 = west (front toward the road).
+  const HOUSE_ROWS = [
+    // Row C — west side of the x=31 road, facing east (3 houses in a row)
+    [28, 4, Math.PI / 2], [28, 10, Math.PI / 2], [28, 16, Math.PI / 2],
+    // Row A east — south side of the y=24 road, facing north (frames the
+    // pasar shot's foreground; far east, clear of the warteg cover)
+    [34, 25, Math.PI], [43, 25, Math.PI],
+    // Row D — east side of the x=15 road, facing west (houses around the
+    // warteg junction, clear of the stall and the cover staging)
+    [17, 12, -Math.PI / 2], [17, 14, -Math.PI / 2],
+    // Row E — west side of the x=15 road, facing east (between masjid
+    // and warteg)
+    [12, 10, Math.PI / 2],
+  ];
+  const houseColors = ['#c96f4a', '#7d9b6a', '#b5533c', '#8a6d4b'];
+  HOUSE_ROWS.forEach(([x, y, rot], i) => {
+    let clear = true;
+    for (let dy = 0; dy < 2 && clear; dy++) {
+      for (let dx = 0; dx < 2 && clear; dx++) {
+        if (tiles[(y + dy) * MAP_W + x + dx] !== T_GRASS) clear = false;
+        if (districtAt(x + dx, y + dy)) clear = false;
+      }
+    }
+    if (!clear) return;
+    houses.push({ x, y, w: 2, h: 2, rot, color: houseColors[i % 4] });
     for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) tiles[(y + dy) * MAP_W + x + dx] = T_WALL;
-  }
+  });
   // Trees on grass.
   for (let i = 0; i < 150; i++) {
     const x = intBetween(rnd, 1, MAP_W - 2);
