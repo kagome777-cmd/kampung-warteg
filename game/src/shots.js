@@ -104,7 +104,9 @@ export function stageShot(name, G) {
     // of / inside the stall and read as tiny heads over the roof.
     G.customers = G.rush.customers.slice(0, 5).map((c, i) => ({
       x: [7.5, 9.5, 12, 13.5, 11][i] * TILE,
-      y: [22.5, 22, 22.5, 22, 23.5][i] * TILE,
+      // All five in the y 22-22.5 band: the old 5th customer at y 23.5
+      // sat so far south that the RUSH banner covered their lower body.
+      y: [22.5, 22, 22.5, 22, 22.5][i] * TILE,
       shirt: ['#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085'][i],
       short: recipeById(c.recipeId).name.split(' ')[0],
       patience: c.patience,

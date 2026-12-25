@@ -525,6 +525,13 @@ function buildStatic(map) {
     pushBox(objects, bx1 - 24, 26, bz0 + 62, 16, 8, 16, hexRgb(PAL.wood));
     pushCyl(objects, bx1 - 26, 9, bz1 - 34, 10, 12, 8, hexRgb('#8a6d4b'));
     pushBlob(objects, bx1 - 26, 17, bz1 - 34, 6, hexRgb('#4e8a3e'));
+    // West-edge props too (the east side had crates/basket but the west
+    // half of the deck was still bare brown planks) — a crate and a
+    // basket mirroring the east side, clear of Sari's bike at (752,1040).
+    pushBox(objects, bx0 + 24, 10, bz0 + 62, 20, 16, 20, hexRgb(PAL.woodLight));
+    pushCyl(objects, bx0 + 26, 9, bz1 - 34, 10, 12, 8, hexRgb('#8a6d4b'));
+    pushBlob(objects, bx0 + 26, 17, bz1 - 34, 6, hexRgb('#e67e22'));
+    shadows.push({ x: bx0 + 25, z: 1038, w: 30, d: 70 });
     instanceAsset(objects, 'lamp', bx0 + 22, bz0 + 34, 0, 1.0);
     shadows.push({ x: bx1 - 24, z: bz0 + 46, w: 30, d: 70 });
     glow.push({ x: bx0 + 22, y: 60, z: bz0 + 34 });
