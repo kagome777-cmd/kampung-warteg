@@ -218,9 +218,14 @@ export function createRenderer(canvas) {
     // Bottom-left corner (bridge-dusk shot only): the top-right minimap
     // covered the SAYUR/BUAH signs and Wulan's label (Paddy audit 9.5/10
     // point 3). The bottom-left foreground is empty grass/dirt path.
+    // Bottom-right corner (map shot, round 7): the top-right minimap
+    // covered the IKAN sign and the right house roof (Paddy audit 9.5/10
+    // round 6); the bottom-right foreground is empty dirt road, clear of
+    // the stalls, the trio and the interaction pill (bottom-centre).
     const bl = view.minimapCorner === 'bl';
+    const br = view.minimapCorner === 'br';
     const mx = bl ? 12 : canvas.width - mw - 12;
-    const my = bl ? canvas.height - mh - 12 : 100;
+    const my = bl || br ? canvas.height - mh - 12 : 100;
     const sx = mw / (MAP_W * TILE);
     const sy = mh / (MAP_H * TILE);
     ctx.save();
@@ -715,6 +720,15 @@ export function createRenderer(canvas) {
     // behind each tag keeps white text readable over bright awnings and
     // trees (the old 1px shadow vanished on striped stalls).
     for (const n of nameSpots) {
+      // Hide tags for neighbours far from the player (Paddy round-6
+      // follow-up: Sobri's tag floated near the WARTEG sign in shot 1
+      // though he stands at the mosque, 550+ units away — a far tag over
+      // unrelated buildings reads as a defect, not a label). 520u
+      // (~16 tiles) keeps every tag the shots need (Raka/Riki in shot 2
+      // are ~490u) and drops only the far one. Cheap on purpose: no tag
+      // system refactor, just a distance cull at draw time.
+      const pdx = n.x - player.x, pdz = n.z - player.y;
+      if (pdx * pdx + pdz * pdz > 520 * 520) continue;
       const p = project(cam, toCam(cam, [n.x, n.y, n.z]));
       if (!p) continue;
       if (p[0] < 30 || p[0] > W - 30 || p[1] < 48 || p[1] > H - 8) continue;

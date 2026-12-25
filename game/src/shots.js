@@ -82,12 +82,18 @@ export function stageShot(name, G) {
     st.upgrades = ['stove'];
     G.rush = startRush(7, st, 0);
     G.rush.left = 41;
-    world.player.x = 14.5 * TILE;
+    world.player.x = 14.0 * TILE;
     world.player.y = 21.5 * TILE; // east end of the serving counter, in
     // front of it (not behind) — her face, yellow shirt, blue apron and
     // rantang read at 3/4, clear of the queue and the raised etalase.
-    // 14.5 (not 9.5): the old spot hid her behind Bu Tini and the
-    // counter; the east end is open and the warteg + mosque sit behind.
+    // 14.0 (was 13.5, was 14.5): the SW camera (side -120, round 7) cut
+    // the westernmost queue customer at 14.5 (sx -46) and the POS RONDA
+    // canvas sign at 13.5 (its centre sat at sx ~1202, past the sign
+    // edge rule's 1190 cutoff, so no canvas sign drew — only the GLB's
+    // 3D letters "PO" showed). At 14.0 + zoom 0.65 the customer reads
+    // whole (sx 83, body 56-110), the sign centre sits at 1172 (inside
+    // the cutoff, canvas sign draws), the post reads whole (baseR 1197),
+    // and the warteg's west end stays in frame (cone 132, counter 92).
     // Bu Tini BEHIND THE COUNTER (round 6, Paddy 9/10 point 2): the
     // correct warteg seller position — at the counter's centre (10, 19.5),
     // between the stall front and the counter, her green kebaya + sanggul
@@ -123,16 +129,39 @@ export function stageShot(name, G) {
     // close: the warteg roof was cut at the top and its walls hid behind
     // the counter, so the building vanished. Pitch 30 (was 35) lifts the
     // top ray so the roof peak + WARTEG sign fit.
-    G.camZoom = 0.60; // closer for 1.7u readability (gomen scale fix):
-    // char ~92px, ratio vs house still <0.7. 0.60 (was 0.58): the 0.58
-    // frame cut the warteg roof peak at the top edge; 0.60 fits the peak.
+    G.camZoom = 0.65; // 0.65 (was 0.60): at 0.60 the POS RONDA sign's right
+    // edge sat ~50px past the frame (the sign is close to the SW camera
+    // and far east, so its bearing is at the frame edge) — it read "PO"
+    // only. At 0.65 the farther eye narrows the angular spread, so the
+    // sign reads whole (R at sx 1261), the post reads whole (baseR 1220),
+    // the queue reads whole (cust-west 136), and Sari still reads 69px
+    // (down from 75 — the trade for a readable sign, still >2x the
+    // round-6 shot-2 size). 0.70 would drop Sari to 64px — too much.
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
-    G.playerRotY = 0.9; // Sari at 3/4 (face + left side toward camera) —
-    // face, ponytail, blue apron, jeans and rantang read, not just a
-    // block head from above (Paddy audit 9/10 point 1).
-    G.camPitch = 30; // shallower 3/4 (was 35): the warteg roof peak + WARTEG
-    // sign fit the top edge at the closer zoom (at 35° the roof was cut)
-    G.camSide = 70; // gentle 3/4 from the south-east
+    G.playerRotY = -0.9; // Sari at 3/4 toward the SOUTH-WEST camera
+    // (round 7: the camera moved to side -120, so her facing mirrors the
+    // old +0.9 — face + right side toward camera, rantang still reading).
+    G.camPitch = 26; // shallower 3/4 (was 30): the 30° top ray cut the far
+    // Row D house peak behind the HUD (Paddy audit 9.5/10 round 6:
+    // "atap rumah kanan bertumpuk/pecah") — at 26° both D-house peaks
+    // sit below the HUD with a 55px horizontal gap between them, so the
+    // two houses read as a row receding north instead of one jumbled
+    // double roof.
+    // Minimap to the BOTTOM-LEFT for this shot only (round 7, second
+    // take): at top-right it covered the ronda post's red roof (the post
+    // finally reads whole from the SW camera — its sign is below the
+    // minimap, but the roof behind it is not). The bottom-left foreground
+    // is a tree + grass, clear of the queue, Sari, Bu Tini and the RUSH
+    // banner (bottom-centre).
+    G.minimapCorner = 'bl';
+    G.camSide = -120; // camera from the SOUTH-WEST (was +70 south-east):
+    // the ronda post (east of the warteg, close to the player) sat huge
+    // and cut off in the right foreground from the SE camera (Paddy
+    // audit 9.5/10 round 6: "pos ronda kanan terpotong besar di
+    // foreground") — from the SW it reads whole at the right with a 60u
+    // margin, and the warteg + queue stay centred. The post itself does
+    // NOT move (still at the intersection, per gomen); only the framing
+    // changes.
     // No panel: the cover shows the living warteg — customers with their
     // order bubbles, Sari among them, the rush banner in the HUD.
     G.panel = null;
@@ -151,29 +180,41 @@ export function stageShot(name, G) {
     st.inventory = { beras: 2, telur: 2, sayur: 2, sambal: 1, gula: 1 };
     st.questsActive = ['q4'];
     st.dishes = { 'tempe-orek': 1 };
-    world.player.x = 32 * TILE;
-    world.player.y = 18 * TILE; // on the pasar spur road, CENTRED on the
-    // Row N house row. Round 6 restage 3 (Paddy 9/10 point 3): the (34,15)
-    // spot put Sari in front of the SAYUR sign (it hid her) and the
-    // houses were too close to fit 3 whole. At (32,18) with a WIDER
-    // camera the houses fit whole with margins, the warung reads whole
-    // at the left (not cut, not blocking Sari — she stands east of it),
-    // and the stalls read at the right. The wider shot is the trade for
-    // the house row: shot 2's job is the row + route, shots 1/3/4 carry
-    // the close faces (Paddy point 1).
+    world.player.x = 35 * TILE;
+    world.player.y = 21 * TILE; // on the market floor SOUTH of the stalls
+    // (round 7, Paddy 9.5/10 point 1): the (32,18) spot put the warung
+    // kelontong between the camera and Wulan (it hid her body) and the
+    // frame's right edge cut the BUMBU sign. At (35,21) the trio stands
+    // on the paved market floor in front of the stalls, east of the
+    // warung (which now reads whole at the left, covering nobody), and
+    // the frame-probe numbers put all 4 Row N houses whole (peaks
+    // y~91-97, bases x~130-975) and all 4 stall signs in frame
+    // (SAYUR..BUMBU x~561-1147). Zoom stays 0.80, so the trio still reads
+    // ~56px — no smaller than round 6; the balance Paddy asked for
+    // (3 whole houses WITHOUT smaller characters) comes from moving the
+    // staging east/south, not from widening the zoom.
     world.player.dir = -1;
-    // Wulan and Bram stand with Sari on the road (south side of the house
-    // row), not behind the awnings where only their name tags showed
-    // (Paddy audit 8.5/10: "Wulan dan Bram sembunyi di belakang lapak").
-    // They flank Sari in the foreground, the stalls behind them to the east.
+    // Wulan and Bram stand IN FRONT of the stalls with Sari on the market
+    // floor (south side), facing south toward the camera — not behind the
+    // awnings where only their name tags showed, and not behind the
+    // warung (Paddy audit 9.5/10 round 6: Wulan only a label, Bram small
+    // behind SAYUR, folder unreadable). Wulan in front of SAYUR/BUAH,
+    // Bram in front of IKAN/BUMBU; both at 3/4 (neighbours always face
+    // south), baskets/folders enlarged in round 6, so the accessories
+    // read at this depth.
     G.neighbours = G.neighbours.map((n) => {
-      if (n.id === 'wulan') return { ...n, tx: 30, ty: 18 };
-      if (n.id === 'bram') return { ...n, tx: 34, ty: 18 };
+      if (n.id === 'wulan') return { ...n, tx: 37, ty: 21 };
+      if (n.id === 'bram') return { ...n, tx: 40, ty: 21 };
       return n;
     });
     G.rush = null;
     G.customers = [];
     G.panel = null;
+    // Minimap to the BOTTOM-RIGHT for this shot only (Paddy audit 9.5/10
+    // round 6: at top-right it covered the IKAN sign and the right house
+    // roof). The bottom-right foreground is empty dirt road, clear of the
+    // stalls, the trio and the interaction pill (bottom-centre).
+    G.minimapCorner = 'br';
     // Round 6 (Paddy 9/10 points 1 + 3): the trio stand centred on the
     // house row (32,18). Pitch 30° (was 35): the 35° top ray cut the
     // roof peaks at this depth. Side 40°: gentle 3/4 from the south-east.
@@ -188,7 +229,14 @@ export function stageShot(name, G) {
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = 0.9; // Sari at 3/4 — her face, yellow shirt, blue
     // apron and rantang read (Paddy audit 9/10 point 1).
-    G.camPitch = 30; // shallower 3/4 (was 35): roof peaks fit the top edge
+    G.camPitch = 35; // STEEPER 3/4 (was 30, round 7 first take): at 30° the
+    // market stalls (56u tall, south of the row) hid the house walls —
+    // only roof peaks showed above the awnings, so the row still read as
+    // "a red roof band", not 3 whole houses. At 35° the sightline over
+    // the stall tops clears the house plane, so walls + doors + windows
+    // read below the roofs. The trio loses ~2px (54 vs 56) — negligible.
+    // The roofs still read (the south slope faces a 35° camera almost
+    // directly), and the peaks stay below the HUD (y~65-73).
     G.camSide = 20; // gentler 3/4 (was 40): at 40° the frame centre sat
     // ~10u west of the house row's centre, so the left house touched the
     // left edge and the right house hid behind the minimap. At 20° the
