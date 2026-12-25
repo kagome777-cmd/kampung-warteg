@@ -2,6 +2,9 @@
 
 *A tiny open world that runs on rice and gossip.*
 
+> **Resubmit title (3D low-poly, Paddy audit 8/10 fix):**
+> `Kampung Warteg — 3D Low-Poly Open World — 7 Districts, 12 Quests, 18 Recipes, 2 Endings`
+
 [![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/kagome777-cmd/kampung-warteg/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/kagome777-cmd/kampung-warteg/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)

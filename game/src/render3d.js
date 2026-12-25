@@ -197,6 +197,31 @@ function buildPerson(spec) {
   pushBox(tris, 0, 27, 0, 20, 20, 12, shirt);
   // Apron (Sari): thinner cream box on the front of the torso.
   if (spec.apron) pushBox(tris, 0, 26, 6.5, 16, 16, 2, hexRgb('#fff8e7'));
+  // Accessories (Paddy audit 8/10: "karakter balok seragam" — every
+  // neighbour needs a distinct silhouette, per the pixel references in the
+  // asset SOP: head coverings, aprons, hats, sashes, baskets).
+  if (spec.headband) {
+    // Sports headband wrapping the forehead (twins at the field).
+    pushBox(tris, 0, 48, 0, 15.5, 3, 13.5, hexRgb(spec.headband));
+  }
+  if (spec.strawHat) {
+    // Wide-brim fishing hat (Pakde Karso): flat brim + low crown.
+    pushCyl(tris, 0, 52.5, 0, 12, 2, 8, hexRgb('#d9a441'));
+    pushCone(tris, 0, 55, 0, 7, 6, 8, hexRgb('#c08a2e'));
+  }
+  if (spec.sash) {
+    // Waist belt + shoulder strap (Pak RT): reads as a formal sash.
+    const s = hexRgb(spec.sash);
+    pushBox(tris, 0, 20, 0, 21, 3, 13, s); // belt
+    pushBox(tris, -6, 28, 6.5, 4, 18, 2, s); // strap over the right shoulder
+  }
+  if (spec.basket) {
+    // Veg basket on the back (Mbak Wulan): brown box + green produce.
+    pushBox(tris, 0, 30, -8.5, 16, 12, 6, hexRgb('#8a6d4b'));
+    pushBlob(tris, -4, 38, -8.5, 3.5, hexRgb('#4e8a3e'));
+    pushBlob(tris, 3, 38, -8.5, 3.5, hexRgb('#6fbf4a'));
+    pushBlob(tris, 0, 39, -8.5, 3, hexRgb('#e67e22'));
+  }
   // Arms (pivot at shoulder y=35, swing opposite to the legs).
   pushBox(tris, -13, 25, 0, 5, 18, 5, shirt, -swing, [-13, 35, 0]);
   pushBox(tris, 13, 25, 0, 5, 18, 5, shirt, swing, [13, 35, 0]);
@@ -386,14 +411,22 @@ function buildStatic(map) {
     for (let i = 0; i < 5; i++) {
       pushQuad(ground, [x0 + 8 + i * ((w - 16) / 5), 0.2, z0 + 8], [x0 + 8 + (i + 0.5) * ((w - 16) / 5), 0.2, z0 + 8], [x0 + 8 + (i + 0.5) * ((w - 16) / 5), 0.2, z0 + h - 8], [x0 + 8 + i * ((w - 16) / 5), 0.2, z0 + h - 8], i % 2 ? stripe : base);
     }
-    // White lines: border + halfway line (thin quads).
-    const white = hexRgb('#ffffff');
+    // Field lines: border + halfway line (thin quads). Pale warm white,
+    // not pure white — the old #ffffff lines read as stark white artefacts
+    // on empty grass (Paddy audit 8/10: "shot 2 garis putih").
+    const white = hexRgb('#eef0dd');
     const line = (x1, z1, x2, z2) => pushQuad(ground, [x1, 0.25, z1], [x2, 0.25, z1], [x2, 0.25, z2], [x1, 0.25, z2], white);
     line(x0 + 20, z0 + 20, x0 + w - 20, z0 + 22);
     line(x0 + 20, z0 + h - 22, x0 + w - 20, z0 + h - 20);
     line(x0 + 20, z0 + 20, x0 + 22, z0 + h - 20);
     line(x0 + w - 22, z0 + 20, x0 + w - 20, z0 + h - 20);
     line(x0 + w / 2 - 1, z0 + 20, x0 + w / 2 + 1, z0 + h - 20);
+    // Football at the centre spot (the twins' kickabout): a white ball with
+    // dark patches, so the field reads as played-on, not empty.
+    pushBlob(objects, x0 + w / 2, 6, z0 + h / 2, 6, hexRgb('#f5f5f5'));
+    pushBlob(objects, x0 + w / 2 - 3, 8, z0 + h / 2 + 2, 2.5, hexRgb('#222222'));
+    pushBlob(objects, x0 + w / 2 + 3, 7, z0 + h / 2 - 2, 2.5, hexRgb('#222222'));
+    shadows.push({ x: x0 + w / 2, z: z0 + h / 2, w: 16, d: 12 });
     // Goals (white frames) at the west and east ends.
     const goal = (gx) => {
       pushBox(objects, gx, 14, z0 + h / 2, 4, 28, 56, white);
@@ -421,6 +454,18 @@ function buildStatic(map) {
       pushBox(objects, bx1 - 4, 20, pz, 5, 12, 5, hexRgb(PAL.bridgeDark));
     }
     shadows.push({ x: bcx, z: bcz, w: bx1 - bx0 + 8, d: bz1 - bz0 + 8 });
+  }
+  // Rowboat moored west of the bridge (fills the wide river band in the
+  // motor-dusk shot — the old frame was mostly empty blue water).
+  {
+    const bx = 480, bz = 1010;
+    pushBox(objects, bx, 5, bz, 70, 10, 24, hexRgb('#7d5a3c')); // hull
+    pushBox(objects, bx, 11, bz, 66, 3, 20, hexRgb('#8a6d4b')); // rim
+    pushBox(objects, bx - 18, 10, bz, 8, 4, 18, hexRgb('#6b4a2f')); // seat
+    pushBox(objects, bx + 18, 10, bz, 8, 4, 18, hexRgb('#6b4a2f')); // seat
+    pushCyl(objects, bx + 8, 22, bz, 2, 24, 6, hexRgb('#5a3d26')); // mast
+    pushTri(objects, [bx + 8, 34, bz], [bx + 26, 28, bz], [bx + 8, 24, bz], hexRgb('#e74c3c')); // pennant
+    shadows.push({ x: bx, z: bz, w: 76, d: 30 });
   }
   // Houses (skip any inside a district rect — the district building owns it).
   for (const h of map.houses) {

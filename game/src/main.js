@@ -110,9 +110,13 @@ function updateHUD() {
   hud.day.textContent = `Hari ${st.day}/3`;
   hud.clock.textContent = clockText(st.clock);
   // Depth counts, computed from the real data so the HUD always tells the
-  // truth: how many recipes, quests and endings this world holds.
-  hud.stats.textContent = `${RECIPES.length} Resep/Recipes • ${QUESTS.length} Misi/Quests • ${Object.keys(ENDINGS).length} Akhir/Endings`;
-  const active = st.questsActive.slice(0, 2).map((id) => {
+  // truth: how many districts, recipes, quests and endings this world holds.
+  // Short English form (no slashes) so the bar fits at 1280px without
+  // truncating the quest text (Paddy audit 8/10: "HUD ramai teks terpotong").
+  hud.stats.textContent = `${DISTRICTS.length} Districts • ${RECIPES.length} Recipes • ${QUESTS.length} Quests • ${Object.keys(ENDINGS).length} Endings`;
+  // One active quest only — two never fit next to the stats chip and the
+  // buttons, and the second one was always cut to "...".
+  const active = st.questsActive.slice(0, 1).map((id) => {
     const q = questById(id);
     return q ? `${q.title} ${questProgressText(q, G.progress, st)}` : '';
   }).filter(Boolean);

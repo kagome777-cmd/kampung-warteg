@@ -94,8 +94,11 @@ export function stageShot(name, G) {
     return { screen: SCREEN_PLAY };
   }
   if (name === 'map') {
-    // Peta + rute: Sari on the bike at the football field, far from the warteg,
-    // so the minimap's dashed route line runs right across the map.
+    // Peta + rute: Sari on the bike in the morning market, far from the
+    // warteg, so the minimap's dashed route line runs right across the map.
+    // Moved here from the football field (Paddy audit 8/10: the field shot
+    // was empty grass with stark white lines) — the pasar is dense with
+    // stalls, sellers and goods, and the route to the warteg stays long.
     st.day = 2;
     st.clock = 56; // 09:30, morning light
     st.coins = 1800;
@@ -106,8 +109,9 @@ export function stageShot(name, G) {
     st.upgrades = ['motor'];
     st.hasBike = true;
     st.onBike = true;
-    world.player.x = 40.5 * TILE;
-    world.player.y = 7.5 * TILE; // east side of the field, clear of Riki's label
+    world.player.x = 37.5 * TILE;
+    world.player.y = 20.5 * TILE; // south edge of the pasar, stalls + Wulan
+    // and Bram ahead (north), road and river behind (south)
     world.player.dir = -1;
     G.rush = null;
     G.customers = [];
@@ -128,8 +132,10 @@ export function stageShot(name, G) {
     st.upgrades = ['motor'];
     st.hasBike = true;
     st.onBike = true;
-    world.player.x = 21.8 * TILE;
-    world.player.y = 31.5 * TILE; // west end of the bridge (tiles x 21-26, y 30-33), clear of the SUNGAI sign
+    world.player.x = 23.5 * TILE;
+    world.player.y = 31.5 * TILE; // centre of the bridge (tiles x 21-26,
+    // y 30-33): the bike sits fully on the deck with river on both sides,
+    // instead of the old west-end spot where it read as "no motor"
     world.player.dir = -1;
     G.rush = null;
     G.customers = [];

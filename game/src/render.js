@@ -244,31 +244,70 @@ export function createRenderer(canvas) {
     const dynShadows = [];
     const personCache = {};
     function personFor(spec) {
-      const key = spec.shirt + '|' + (spec.kerudung || '') + '|' + (spec.peci ? 'peci' : '') + '|' + (spec.cap || '') + '|' + (spec.apron ? 'apron' : '');
+      const key = [spec.shirt, spec.kerudung || '', spec.peci ? 'peci' : '', spec.cap || '', spec.apron ? 'apron' : '', spec.headband || '', spec.strawHat ? 'straw' : '', spec.sash || '', spec.basket ? 'basket' : '', spec.pants || ''].join('|');
       if (!personCache[key]) personCache[key] = buildPerson(spec);
       return personCache[key];
     }
+    // Distinct silhouette per neighbour (Paddy audit 8/10: "karakter balok
+    // seragam"). Accessories follow the pixel references in the asset SOP —
+    // kerudung/apron for the warteg women, peci+sash for Pak RT, cap+apron
+    // for the mechanic, basket for the veg seller, headbands for the twins,
+    // straw hat for the fisherman — plus a distinct scale and pants colour
+    // each, so no two neighbours read as the same block.
+    const NEIGHBOUR_STYLE = {
+      tini: { kerudung: '#c0392b', apron: true, pants: '#5a3d26', scale: 1.1 },
+      sobri: { peci: true, sash: '#d4af37', pants: '#2a2a3a', scale: 1.18 },
+      dimas: { cap: '#2c3e70', apron: true, pants: '#3a3a4a', scale: 1.12 },
+      wulan: { kerudung: '#d35400', apron: true, basket: true, pants: '#4a3a2a', scale: 1.08 },
+      raka: { headband: '#e74c3c', pants: '#2c3e70', scale: 0.98 },
+      riki: { headband: '#2980b9', pants: '#1a1a2a', scale: 0.98 },
+      karso: { strawHat: true, pants: '#5a4a3a', scale: 1.1 },
+      bram: { cap: '#6c3483', pants: '#2a2a3a', scale: 1.12 },
+      sari2: { kerudung: '#16a085', pants: '#3a3a4a', scale: 1.08 },
+    };
     // Neighbours (face south, toward the camera).
     const nameSpots = [];
     for (const n of neighbours) {
+      const st = NEIGHBOUR_STYLE[n.id] || {};
       const spec = {
         shirt: n.shirt,
-        kerudung: n.id === 'tini' ? '#c0392b' : n.id === 'wulan' ? '#d35400' : null,
-        peci: n.id === 'sobri',
-        cap: n.id === 'dimas' ? '#2c3e70' : null,
+        kerudung: st.kerudung || null,
+        peci: !!st.peci,
+        cap: st.cap || null,
+        apron: !!st.apron,
+        headband: st.headband || null,
+        strawHat: !!st.strawHat,
+        sash: st.sash || null,
+        basket: !!st.basket,
+        pants: st.pants || '#3a3a4a',
         phase: 0, moving: false,
       };
       const tris = personFor(spec);
       const px = n.tx * TILE + 16, pz = n.ty * TILE + 16;
-      placePerson(dyn, tris, px, pz, 0, 1.15);
+      const sc = st.scale || 1.15;
+      placePerson(dyn, tris, px, pz, 0, sc);
       dynShadows.push({ x: px, z: pz, w: 30, d: 18 });
-      nameSpots.push({ x: px, y: 58, z: pz, name: n.name });
+      nameSpots.push({ x: px, y: 53 * sc + 6, z: pz, name: n.name });
     }
-    // Rush customers (face south, toward the counter/camera).
+    // Rush customers (face south, toward the counter/camera). Give each a
+    // different accessory + pants colour (same "no uniform blocks" rule as
+    // the neighbours) so the lunch crowd reads as distinct villagers.
     const bubbleSpots = [];
+    const custAcc = [
+      { kerudung: '#8e44ad' }, { cap: '#2c3e70' }, { headband: '#e74c3c' },
+      { strawHat: true }, { kerudung: '#16a085' },
+    ];
+    const custPants = ['#3a3a4a', '#2a2a3a', '#5a4a3a', '#1a1a2a', '#4a3a2a'];
     if (customers) {
-      for (const c of customers) {
-        const tris = personFor({ shirt: c.shirt, phase: 0, moving: false });
+      for (let i = 0; i < customers.length; i++) {
+        const c = customers[i];
+        const a = custAcc[i % custAcc.length];
+        const tris = personFor({
+          shirt: c.shirt, pants: custPants[i % custPants.length],
+          kerudung: a.kerudung || null, cap: a.cap || null,
+          headband: a.headband || null, strawHat: !!a.strawHat,
+          phase: 0, moving: false,
+        });
         placePerson(dyn, tris, c.x, c.y, 0, 1.15);
         dynShadows.push({ x: c.x, z: c.y, w: 30, d: 18 });
         bubbleSpots.push({ x: c.x, y: 62, z: c.y, short: c.short || '?', patience: c.patience });
@@ -279,15 +318,23 @@ export function createRenderer(canvas) {
       const spec = { shirt: '#e84393', kerudung: '#e84393', apron: true, phase: t * 10, moving: player.moving };
       const tris = personFor(spec);
       const rotY = player.dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      // Ground height under the player: the bridge deck top is y=8, plain
+      // ground is y=0. The old bike sat at y=0 and sank 8 units into the
+      // deck, so on the bridge only its top half showed — the motor-dusk
+      // shot read as "no motor" (Paddy audit 8/10).
+      const ptx = Math.floor(player.x / TILE), pty = Math.floor(player.y / TILE);
+      const groundY = tileAt(map, ptx, pty) === T_BRIDGE ? 8 : 0;
       if (state.onBike) {
-        // Motorbike under Sari, facing her direction.
-        placeBike(dyn, player.x, player.y, player.dir >= 0 ? 0 : Math.PI);
-        placePerson(dyn, tris, player.x, player.y, rotY, 1.15, 8);
+        // Motorbike under Sari, facing her direction. 1.5x scale: the old
+        // 34-unit bike was ~0.6x Sari's height and hid behind her body;
+        // at 1.5x it reads as a real motorbike from the follow camera.
+        placeBike(dyn, player.x, player.y, player.dir >= 0 ? 0 : Math.PI, 1.5, groundY);
+        placePerson(dyn, tris, player.x, player.y, rotY, 1.15, groundY + 6);
       } else {
-        placePerson(dyn, tris, player.x, player.y, rotY, 1.15);
+        placePerson(dyn, tris, player.x, player.y, rotY, 1.15, groundY);
       }
       dynShadows.push({ x: player.x, z: player.y, w: 30, d: 18 });
-      nameSpots.push({ x: player.x, y: 58, z: player.y, name: 'Sari' });
+      nameSpots.push({ x: player.x, y: 53 * 1.15 + 6 + (state.onBike ? 6 : 0), z: player.y, name: 'Sari' });
     }
     // Water shimmer streaks on the river (animated).
     for (let i = 0; i < 10; i++) {
@@ -473,12 +520,15 @@ export function createRenderer(canvas) {
     ctx.restore();
 
     // ---- screen-space: signs, names, bubbles, toasts ----
-    // Signs: bilingual text on the physical sign boards.
+    // Signs: bilingual text on the physical sign boards. Skip boards that
+    // would be cut by the top HUD bar or the side edges (same edge rule as
+    // name tags) — a far stall's half-visible sign is not worth a clipped
+    // label (Paddy audit 8/10: clipped signs in shots 3 and 4).
     for (const s of signs) {
       const p = project(cam, toCam(cam, [s.x, s.y, s.z]));
       if (!p) continue;
       const [sx, sy] = p;
-      if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue;
+      if (sx < 90 || sx > W - 90 || sy < 50 || sy > H + 40) continue;
       // Projected board width -> font size that fits.
       const pl = project(cam, toCam(cam, [s.x - s.halfW, s.y, s.z]));
       const pr = project(cam, toCam(cam, [s.x + s.halfW, s.y, s.z]));
@@ -514,11 +564,20 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
+    // Skip tags that would be cut off at the frame edges (Paddy audit 8/10:
+    // "Mbak Wulan" and "Bu Tini" tags clipped at the top of shots 3 and 4)
+    // — a far neighbour's tag is not worth a half-cut label. A dark pill
+    // behind each tag keeps white text readable over bright awnings and
+    // trees (the old 1px shadow vanished on striped stalls).
     for (const n of nameSpots) {
       const p = project(cam, toCam(cam, [n.x, n.y, n.z]));
       if (!p) continue;
+      if (p[0] < 30 || p[0] > W - 30 || p[1] < 48 || p[1] > H - 8) continue;
+      const w = ctx.measureText(n.name).width + 12;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(n.name, p[0] + 1, p[1] + 1);
+      ctx.beginPath();
+      ctx.roundRect(p[0] - w / 2, p[1] - 12, w, 16, 8);
+      ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.fillText(n.name, p[0], p[1]);
     }
@@ -587,14 +646,15 @@ export function createRenderer(canvas) {
   return { draw, resize, cameraFor, pickGround };
 }
 
-// Place the motorbike mesh at (x, z), facing rotY (0 = east, PI = west).
-function placeBike(tris, x, z, rotY) {
+// Place the motorbike mesh at (x, z), facing rotY (0 = east, PI = west),
+// scaled by s and lifted by yOff (bridge deck height).
+function placeBike(tris, x, z, rotY, s = 1, yOff = 0) {
   const c = Math.cos(rotY), sn = Math.sin(rotY);
   for (const t of BIKE_TRIS) {
     const p = [];
     for (let i = 0; i < 3; i++) {
-      const lx = t[i * 3], ly = t[i * 3 + 1], lz = t[i * 3 + 2];
-      p.push([lx * c + lz * sn + x, ly, -lx * sn + lz * c + z]);
+      const lx = t[i * 3] * s, ly = t[i * 3 + 1] * s, lz = t[i * 3 + 2] * s;
+      p.push([lx * c + lz * sn + x, ly + yOff, -lx * sn + lz * c + z]);
     }
     pushTri(tris, p[0], p[1], p[2], [t[9], t[10], t[11]], t[12] === 1);
   }
