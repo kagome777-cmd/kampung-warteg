@@ -299,9 +299,9 @@ export function createRenderer(canvas) {
     // the buildings, so kerudung/apron/peci/sash read at screenshot size
     // instead of the whole neighbour collapsing into one coloured block
     // (Paddy audit 8.5/10: "karakter masih terbaca balok berwarna").
-    // Locked character scale (design: adult 1.7 units; house 7 wide, roof
-    // peak 4.5 — so 1 unit = 20 game units via the Roblox house GLB at
-    // scale 20, 8.02u -> 160u). buildPerson is ~56 units tall, so
+    // Locked character scale (design: adult 1.7 units; house 6-8 wide, roof
+    // peak up to 4.5 — so 1 unit = 20 game units via the Roblox house GLB
+    // at scale 15, 6.02u -> 120u, round 8). buildPerson is ~56 units tall, so
     // 1.7u = 34 game units -> PERSON_SCALE 0.60. Gomen correction Dec 25
     // ~14:41 WIB ("itu karaktenya kegedean"): rounds 2-4 enlarged the
     // character (1.15x base, 1.25x charScale in shots = 1.44x, ~81 units,
@@ -322,6 +322,15 @@ export function createRenderer(canvas) {
     const { ground, objects, shadows, signs, glow } = staticScene;
 
     // Visible ground bbox (screen corners -> y=0), expanded for tall objects.
+    // Round 8 fix: when ANY corner ray points at the sky (its groundAt is
+    // null), the bbox from the remaining corners COLLAPSES to the near
+    // foreground and culls the far north of the map — at pitch 26 the top
+    // ray points 1.5 deg ABOVE horizontal, so the top two corners are null
+    // and the warteg building (z 431..624) is culled while its counter
+    // (z 656+) survives: the floating-sign regression of round 7. The
+    // visible ground then extends to the horizon, so fall back to the
+    // generous whole-map bbox whenever any corner is null (bounded perf
+    // cost, only on shallow-pitch frames).
     const corners = [
       groundAt(cam, 0, 0), groundAt(cam, W, 0),
       groundAt(cam, 0, H), groundAt(cam, W, H),
@@ -331,7 +340,7 @@ export function createRenderer(canvas) {
       minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x);
       minZ = Math.min(minZ, c.y); maxZ = Math.max(maxZ, c.y);
     }
-    if (!corners.length) { minX = -400; maxX = 2000; minZ = -400; maxZ = 1600; }
+    if (corners.length < 4) { minX = -400; maxX = 2000; minZ = -400; maxZ = 1600; }
     const M = 160;
     minX -= M; maxX += M; minZ -= M; maxZ += M;
     const inView = (tri) => {

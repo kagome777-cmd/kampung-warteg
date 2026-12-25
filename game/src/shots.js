@@ -180,19 +180,22 @@ export function stageShot(name, G) {
     st.inventory = { beras: 2, telur: 2, sayur: 2, sambal: 1, gula: 1 };
     st.questsActive = ['q4'];
     st.dishes = { 'tempe-orek': 1 };
-    world.player.x = 35 * TILE;
+    world.player.x = 33 * TILE;
     world.player.y = 21 * TILE; // on the market floor SOUTH of the stalls
-    // (round 7, Paddy 9.5/10 point 1): the (32,18) spot put the warung
-    // kelontong between the camera and Wulan (it hid her body) and the
-    // frame's right edge cut the BUMBU sign. At (35,21) the trio stands
-    // on the paved market floor in front of the stalls, east of the
-    // warung (which now reads whole at the left, covering nobody), and
-    // the frame-probe numbers put all 4 Row N houses whole (peaks
-    // y~91-97, bases x~130-975) and all 4 stall signs in frame
-    // (SAYUR..BUMBU x~561-1147). Zoom stays 0.80, so the trio still reads
-    // ~56px — no smaller than round 6; the balance Paddy asked for
-    // (3 whole houses WITHOUT smaller characters) comes from moving the
-    // staging east/south, not from widening the zoom.
+    // (round 8, Paddy 9/10 point 2): the (35,21) spot put the camera east
+    // of the house row's centre, so the row was viewed at ~36 deg oblique
+    // and the side faces merged adjacent red roofs into one long band; the
+    // warung's roof was cut at the left edge. At (33,21) with the camera
+    // from the south-west (side -30) the eye sits due south of the row's
+    // centre (x 1024), the row reads nearly frontal, and the frame-probe
+    // roof gaps are +18/+160/+17px with the warung whole at the left and
+    // all 4 stall signs in frame. The trio stands on the paved market
+    // floor in front of the stalls, east of the warung, and the
+    // frame-probe numbers put all 4 Row N houses whole (peaks y~91-105,
+    // bases x~98-1021) and all 4 stall signs in frame (SAYUR..BUMBU
+    // x~706-1150). Zoom stays 0.80, so the trio still reads ~54px — no
+    // smaller than round 7; the separation comes from the house scale
+    // (15, round 8) + the frontal camera, not from widening the zoom.
     world.player.dir = -1;
     // Wulan and Bram stand IN FRONT of the stalls with Sari on the market
     // floor (south side), facing south toward the camera — not behind the
@@ -201,10 +204,13 @@ export function stageShot(name, G) {
     // behind SAYUR, folder unreadable). Wulan in front of SAYUR/BUAH,
     // Bram in front of IKAN/BUMBU; both at 3/4 (neighbours always face
     // south), baskets/folders enlarged in round 6, so the accessories
-    // read at this depth.
+    // read at this depth. Round 8: tightened to (35,21)/(38,21) so the
+    // trio stays compact around Sari at (33,21) instead of spreading
+    // east; Bram's folder now faces the camera (render3d.js) and Wulan's
+    // daster blooms are bigger (Paddy 9/10 point 3).
     G.neighbours = G.neighbours.map((n) => {
-      if (n.id === 'wulan') return { ...n, tx: 37, ty: 21 };
-      if (n.id === 'bram') return { ...n, tx: 40, ty: 21 };
+      if (n.id === 'wulan') return { ...n, tx: 35, ty: 21 };
+      if (n.id === 'bram') return { ...n, tx: 38, ty: 21 };
       return n;
     });
     G.rush = null;
@@ -227,8 +233,9 @@ export function stageShot(name, G) {
     // shots 1/3/4 carry the close faces (point 1).
     G.camZoom = 0.80; // wider for the whole house row; char ~73px
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
-    G.playerRotY = 0.9; // Sari at 3/4 — her face, yellow shirt, blue
-    // apron and rantang read (Paddy audit 9/10 point 1).
+    G.playerRotY = -0.9; // Sari at 3/4 toward the SOUTH-WEST camera
+    // (round 8: the camera moved to side -30, so her facing mirrors the
+    // old +0.9 — face + right side toward camera, rantang still reading).
     G.camPitch = 35; // STEEPER 3/4 (was 30, round 7 first take): at 30° the
     // market stalls (56u tall, south of the row) hid the house walls —
     // only roof peaks showed above the awnings, so the row still read as
@@ -236,11 +243,15 @@ export function stageShot(name, G) {
     // the stall tops clears the house plane, so walls + doors + windows
     // read below the roofs. The trio loses ~2px (54 vs 56) — negligible.
     // The roofs still read (the south slope faces a 35° camera almost
-    // directly), and the peaks stay below the HUD (y~65-73).
-    G.camSide = 20; // gentler 3/4 (was 40): at 40° the frame centre sat
-    // ~10u west of the house row's centre, so the left house touched the
-    // left edge and the right house hid behind the minimap. At 20° the
-    // row centres with margins on both sides. (was 70)
+    // directly), and the peaks stay below the HUD (y~90-108).
+    G.camSide = -30; // camera from the SOUTH-WEST (was +20 south-east):
+    // the eye sits due south of the house row's centre (x 1024), so the
+    // row reads nearly frontal instead of at ~36 deg oblique from the
+    // east — that obliquity is what merged adjacent roofs into one long
+    // band (Paddy 9/10 round 7 point 2). At -30 the warung reads whole
+    // at the left (sx 125), the BUMBU stall stays in frame (sx 1233),
+    // and the background Row D house (17,7) reads whole at the left edge
+    // (sx 4 — at -40 it was cut 16px). (was +20, tried -40)
     return { screen: SCREEN_PLAY };
   }
   if (name === 'bridge-dusk') {

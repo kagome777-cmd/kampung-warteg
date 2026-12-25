@@ -123,6 +123,15 @@ export function buildMap(seed) {
     // the strip south of the house row must stay clear so the houses'
     // walls + roofs read whole from the south camera (round 6, Paddy
     // 9/10 point 3) — a scatter tree in front of a house hides its front
+    (x >= 4 && x <= 20 && y >= 25 && y <= 26) || // shot-1 foreground:
+    // scatter trees south of the y=24 road loom huge and cut off at the
+    // bottom of the SW hero camera (round 8, Paddy 9/10 point 4: the
+    // (9,25) tree filled the bottom-left quarter, (18,25) the right edge)
+    (x >= 26 && x <= 42 && y >= 25 && y <= 26) || // shot-2 foreground:
+    // the same, south of the market floor for the SE/SW market camera —
+    // the (37,25)+(37,25B) clump filled the bottom-centre, (30,26) and
+    // (32,25) the bottom-left. The neat roadside row (30,27) is outside
+    // both strips and stays.
     (x >= 21 && x <= 26 && (y === 28 || y === 29 || y === 34 || y === 35)); // bridge sightline
   for (let i = 0; i < 150; i++) {
     const x = intBetween(rnd, 1, MAP_W - 2);

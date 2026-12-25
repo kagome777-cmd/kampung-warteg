@@ -254,16 +254,17 @@ function buildPerson(spec) {
   // BIG flower pattern (Paddy audit 9.5/10 point 4: the old r=4.5 dots
   // read as solid pink) — 5 large blooms across the chest + 3 on the
   // skirt flare, white/yellow/orange against the pink daster, each big
-  // enough to read as a flower at screenshot size.
+  // enough to read as a flower at screenshot size. Enlarged again in
+  // round 8 (Paddy 9/10 point 3: chest r=9, skirt r=8.5).
   if (spec.daster) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
     const petals = ['#ffffff', '#f1c40f', '#e67e22', '#ffffff', '#f1c40f'];
     for (let i = 0; i < 5; i++) {
-      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 1.5, 7.5, hexRgb(petals[i]));
+      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 1.5, 9, hexRgb(petals[i]));
     }
     const skirtPetals = ['#f1c40f', '#ffffff', '#e67e22'];
     for (let i = 0; i < 3; i++) {
-      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 1.5, 7, hexRgb(skirtPetals[i]));
+      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 1.5, 8.5, hexRgb(skirtPetals[i]));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
@@ -333,13 +334,14 @@ function buildPerson(spec) {
     pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   }
   if (spec.folder) {
-    // Pak Bram's folder/map, held flat at his right side — BIGGER and
-    // cream with a red band so it reads as a paper map, not a brown
-    // smudge (Paddy audit 9.5/10 point 4: the old 3x16 folder read as a
-    // ~13px sliver). 6 thick x 24 tall x 19 wide, held slightly forward;
-    // bigger again in round 6 (Paddy 9/10 point 5).
-    pushBox(tris, 15, 12, 1, 6, 24, 19, hexRgb('#fff8e7'));
-    pushBox(tris, 15, 20, 10.5, 6.5, 4.5, 1, hexRgb('#e74c3c')); // red band
+    // Pak Bram's folder/map, held flat at his right side — the large face
+    // now turns SOUTH toward the camera (round 8, Paddy 9/10 point 3: the
+    // old 6-thick x 19-deep folder showed only its 6-wide edge from the
+    // south camera, a ~13px sliver). 19 wide x 24 tall x 6 thick, cream
+    // with a red band on the south face, so it reads as a paper map, not
+    // a brown smudge. Same volume as before, rotated 90 deg around Y.
+    pushBox(tris, 18, 12, 2, 19, 24, 6, hexRgb('#fff8e7'));
+    pushBox(tris, 18, 20, 5.5, 19.5, 4.5, 1, hexRgb('#e74c3c')); // red band
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning
@@ -780,12 +782,18 @@ function buildStatic(map) {
     if (inDistrict(h.x, h.y) || inDistrict(h.x + 1, h.y + 1)) continue;
     const name = HOUSE_VARIANT[h.color] || 'rumah_a';
     const hx = (h.x + h.w / 2) * TILE, hz = (h.y + h.h / 2) * TILE;
-    // Roblox house, scale 20 (8.02u wide -> 160u, 5.3u tall -> 106u; the
-    // locked scale: character 1.7u, house 7u wide, roof 4.5u). Four wall
-    // tints (rumah_a/b/c/d) so the rows are not clones. The rows are spaced
-    // 4+ tiles apart in world.js so the 160-wide houses never overlap.
-    instanceRoblox(objects, name, hx, hz, h.rot || 0, 20);
-    shadows.push({ x: hx, z: hz, w: 172, d: 166 });
+    // Roblox house, scale 15 (6.02u wide -> 120u, 5.3u tall -> 80u; the
+    // locked scale: character 1.7u, house 6-8u wide, roof up to 4.5u).
+    // Four wall tints (rumah_a/b/c/d) so the rows are not clones. The rows
+    // are spaced 5 tiles apart in world.js. Scale 15 (was 20, round 8):
+    // at 20 the 160-wide houses touch at 5-tile spacing and the SE camera
+    // sees their side faces, so adjacent red roofs merge into one long
+    // band (Paddy 9/10 round 7 point 2). At 15 the world gap is 40u and
+    // the frame-probe roof gaps are +21/+160/+15px, so the row reads as
+    // SEPARATE houses. The shadow shrinks with the house (129/125, was
+    // 172/166) so the ground shadows do not merge into one dark band.
+    instanceRoblox(objects, name, hx, hz, h.rot || 0, 15);
+    shadows.push({ x: hx, z: hz, w: 129, d: 125 });
   }
   // Warung kelontong (Roblox landmark, scale 20: 8.03u wide -> 161u,
   // 4.62u tall -> 92u — the sachet wall + WARUNG board + gallons replace
