@@ -115,9 +115,11 @@ function pushPrismRoof(tris, cx, y0, cz, w, h, d, rgb) {
   // Gable ends (triangles at x0 / x1).
   pushTri(tris, [x0, y0, z0], [x0, y0, z1], rW, rgb, true);
   pushTri(tris, [x1, y0, z1], [x1, y0, z0], rE, rgb, true);
-  // North slope (faces -Z) and south slope (faces +Z).
-  pushQuad(tris, [x0, y0, z0], [x1, y0, z0], rE, rW, rgb, true);
-  pushQuad(tris, [x1, y0, z1], [x0, y0, z1], rW, rE, rgb, true);
+  // North slope (faces -Z) and south slope (faces +Z). Winding: outward
+  // (round-6 fix — the slopes were wound inward, so the coop roof read as
+  // a hollow shell; same inward-winding bug as pushCyl/pushCone/pushBlob).
+  pushQuad(tris, [x0, y0, z0], rW, rE, [x1, y0, z0], rgb, true);
+  pushQuad(tris, [x1, y0, z1], rE, rW, [x0, y0, z1], rgb, true);
 }
 // Low-segment cylinder (n sides) centred at (cx,cy,cz), radius r, height h.
 function pushCyl(tris, cx, cy, cz, r, h, n, rgb) {
@@ -130,10 +132,13 @@ function pushCyl(tris, cx, cy, cz, r, h, n, rgb) {
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    pushQuad(tris, bot[i], bot[j], top[j], top[i], rgb, true);
+    pushQuad(tris, bot[j], bot[i], top[i], top[j], rgb, true);
   }
-  // Top cap as a fan (flat).
-  for (let i = 1; i < n - 1; i++) pushTri(tris, top[0], top[i], top[i + 1], rgb, true);
+  // Top cap as a fan (flat). Winding: outward/up (round-6 fix — the side
+  // walls faced inward and the cap faced down, so a cylinder rendered as
+  // only its far inner wall: the pond read as thin blue arcs in the grass
+  // and the counter bowls/glasses were invisible).
+  for (let i = 1; i < n - 1; i++) pushTri(tris, top[0], top[i + 1], top[i], rgb, true);
 }
 // Cone (n sides) with apex at (cx, cy + h/2, cz), base radius r.
 function pushCone(tris, cx, cy, cz, r, h, n, rgb) {
@@ -145,7 +150,7 @@ function pushCone(tris, cx, cy, cz, r, h, n, rgb) {
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    pushTri(tris, base[i], base[j], apex, rgb, true);
+    pushTri(tris, base[j], base[i], apex, rgb, true);
   }
 }
 // Icosahedron-ish foliage blob: a low-poly sphere made of an octahedron
@@ -160,8 +165,11 @@ function pushBlob(tris, cx, cy, cz, r, rgb) {
   }
   for (let i = 0; i < 6; i++) {
     const j = (i + 1) % 6;
-    pushTri(tris, ring[i], ring[j], top, rgb, true);
-    pushTri(tris, ring[j], ring[i], bot, rgb, true);
+    // Winding: outward (round-6 fix — both pyramids were wound inward, so
+    // a blob rendered as its far inner surface with inverted shading:
+    // trees/food read dark and flat instead of sun-lit and solid).
+    pushTri(tris, ring[j], ring[i], top, rgb, true);
+    pushTri(tris, ring[i], ring[j], bot, rgb, true);
   }
 }
 
@@ -227,10 +235,14 @@ function buildPerson(spec) {
   if (spec.sarong) {
     const sr = hexRgb(spec.sarong);
     pushBox(tris, 0, 11, 0, 20, 18, 13, sr); // sarong skirt, waist to ankle
-    pushBox(tris, 0, 5, 0, 21, 3, 14, hexRgb('#2c3e70')); // check band
-    pushBox(tris, 0, 12, 6.8, 2, 14, 1, hexRgb('#2c3e70')); // front stripe
-    pushBox(tris, -6, 11, 6.8, 2, 14, 1, hexRgb('#2c3e70'));
-    pushBox(tris, 6, 11, 6.8, 2, 14, 1, hexRgb('#2c3e70'));
+    // Check pattern, BIGGER (round 6, Paddy 9/10 point 5: the sarong
+    // pattern must read) — taller check band + 5 wider front stripes.
+    pushBox(tris, 0, 5, 0, 21, 4, 14, hexRgb('#2c3e70')); // check band
+    pushBox(tris, 0, 12, 6.8, 3, 14, 1, hexRgb('#2c3e70')); // front stripes
+    pushBox(tris, -6, 11, 6.8, 3, 14, 1, hexRgb('#2c3e70'));
+    pushBox(tris, 6, 11, 6.8, 3, 14, 1, hexRgb('#2c3e70'));
+    pushBox(tris, -9, 11, 6.8, 2, 14, 1, hexRgb('#2c3e70'));
+    pushBox(tris, 9, 11, 6.8, 2, 14, 1, hexRgb('#2c3e70'));
   } else {
     pushBox(tris, -4.5, 9, 0, 8, 18, 8, pants, swing, [-4.5, 18, 0]);
     pushBox(tris, 4.5, 9, 0, 8, 18, 8, pants, -swing, [4.5, 18, 0]);
@@ -247,19 +259,19 @@ function buildPerson(spec) {
     pushBox(tris, 0, 24, 0, torsoW + 2, 12, torsoD + 1, shirt);
     const petals = ['#ffffff', '#f1c40f', '#e67e22', '#ffffff', '#f1c40f'];
     for (let i = 0; i < 5; i++) {
-      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 1.5, 6.5, hexRgb(petals[i]));
+      pushBlob(tris, -8 + i * 4, 31 + (i % 2) * 4, torsoD / 2 + 1.5, 7.5, hexRgb(petals[i]));
     }
     const skirtPetals = ['#f1c40f', '#ffffff', '#e67e22'];
     for (let i = 0; i < 3; i++) {
-      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 1.5, 6, hexRgb(skirtPetals[i]));
+      pushBlob(tris, -7 + i * 7, 21, torsoD / 2 + 1.5, 7, hexRgb(skirtPetals[i]));
     }
   }
   // Apron on the front of the torso (Sari: blue; Bu Tini: cream).
   if (spec.apron) {
     pushBox(tris, 0, 28, torsoD / 2 + 0.5, spec.full ? 18 : 16, 16, 2, hexRgb(spec.apronColor || '#fff8e7'));
   }
-  // Tie down the front (Pak Bram).
-  if (spec.tie) pushBox(tris, 0, 29, torsoD / 2 + 1, 4, 14, 1, hexRgb(spec.tie));
+  // Tie down the front (Pak Bram) — wider in round 6 (Paddy 9/10 point 5).
+  if (spec.tie) pushBox(tris, 0, 29, torsoD / 2 + 1, 5, 16, 1.5, hexRgb(spec.tie));
   // Sling-bag strap (diagonal quad across the chest) + bag at the left hip.
   if (spec.slingBag) {
     pushQuad(tris, [10, 37, torsoD / 2 + 1.2], [-10, 21, torsoD / 2 + 1.2], [-10, 24, torsoD / 2 + 1.2], [10, 40, torsoD / 2 + 1.2], hexRgb('#5a3d26'));
@@ -297,21 +309,24 @@ function buildPerson(spec) {
     // Sari's lunch box: a BIG red BOX with a white lid + handle, held
     // forward of her side so it reads as a lunchbox (kotak makan) from
     // the 3/4 camera (Paddy audit 9.5/10 point 3: the old r=8 cylinders
-    // read as a tiny red bucket, ~15px, not a lunchbox). 16 wide x 12
-    // tall x 12 deep, bright red, white lid, dark handle on top.
-    pushBox(tris, -15, 11, 7, 16, 10, 12, hexRgb('#e74c3c'));
-    pushBox(tris, -15, 17.5, 7, 16, 3, 12, hexRgb('#f5f5f5'));
-    pushBox(tris, -15, 20.5, 7, 8, 2, 2, hexRgb('#5a3d26')); // handle
+    // read as a tiny red bucket, ~15px, not a lunchbox). 20 wide x 12
+    // tall x 14 deep, bright red, white lid, dark handle on top — bigger
+    // again in round 6 (Paddy 9/10 point 5: accessories may grow, body
+    // stays 1.7u).
+    pushBox(tris, -15, 11, 7, 20, 12, 14, hexRgb('#e74c3c'));
+    pushBox(tris, -15, 18.5, 7, 20, 3.5, 14, hexRgb('#f5f5f5'));
+    pushBox(tris, -15, 21.5, 7, 10, 2.5, 2.5, hexRgb('#5a3d26')); // handle
     pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   } else if (spec.basket) {
     // Mbak Wulan carries her shopping basket at her side (visible from
     // the front camera), not on her back where it hides. BIGGER (Paddy
     // audit 9.5/10 point 4: the old 16x12 basket + r=5 blobs barely
-    // read) — 20 wide, produce heaped above the rim, held forward.
-    pushBox(tris, -19, 12, 3, 20, 14, 14, hexRgb('#8a6d4b'));
-    pushBlob(tris, -23, 20, 3, 6, hexRgb('#4e8a3e'));
-    pushBlob(tris, -15, 20, 3, 6, hexRgb('#6fbf4a'));
-    pushBlob(tris, -19, 23, 3, 5.5, hexRgb('#e67e22'));
+    // read) — 24 wide, produce heaped above the rim, held forward;
+    // bigger again in round 6 (Paddy 9/10 point 5).
+    pushBox(tris, -19, 12, 3, 24, 16, 16, hexRgb('#8a6d4b'));
+    pushBlob(tris, -24, 21, 3, 7, hexRgb('#4e8a3e'));
+    pushBlob(tris, -14, 21, 3, 7, hexRgb('#6fbf4a'));
+    pushBlob(tris, -19, 24, 3, 6.5, hexRgb('#e67e22'));
     pushBox(tris, 14.5, 15, 0, 7, 4, 7, skin);
   } else {
     pushBox(tris, -14.5, 15, 0, 7, 4, 7, skin);
@@ -321,9 +336,10 @@ function buildPerson(spec) {
     // Pak Bram's folder/map, held flat at his right side — BIGGER and
     // cream with a red band so it reads as a paper map, not a brown
     // smudge (Paddy audit 9.5/10 point 4: the old 3x16 folder read as a
-    // ~13px sliver). 5 thick x 20 tall x 16 wide, held slightly forward.
-    pushBox(tris, 15, 12, 1, 5, 20, 16, hexRgb('#fff8e7'));
-    pushBox(tris, 15, 19, 9.5, 5.5, 4, 1, hexRgb('#e74c3c')); // red band
+    // ~13px sliver). 6 thick x 24 tall x 19 wide, held slightly forward;
+    // bigger again in round 6 (Paddy 9/10 point 5).
+    pushBox(tris, 15, 12, 1, 6, 24, 19, hexRgb('#fff8e7'));
+    pushBox(tris, 15, 20, 10.5, 6.5, 4.5, 1, hexRgb('#e74c3c')); // red band
   }
   if (spec.fishingRod) {
     // Pakde Karso's rod: a long thin pole in his right hand, leaning
@@ -337,8 +353,8 @@ function buildPerson(spec) {
   pushBox(tris, -4, 48, 7.8, 2.5, 3, 1, dark);
   pushBox(tris, 4, 48, 7.8, 2.5, 3, 1, dark);
   pushBox(tris, 0, 42.5, 7.8, 5, 1.5, 1, dark);
-  // Mustache under the nose (Pak RT).
-  if (spec.mustache) pushBox(tris, 0, 44.5, 7.8, 9, 2, 1, dark);
+  // Mustache under the nose (Pak RT) — wider in round 6 (Paddy 9/10 point 5).
+  if (spec.mustache) pushBox(tris, 0, 44.5, 7.8, 11, 2.5, 1.5, dark);
   // Hair / head coverings.
   if (spec.kerudung) {
     // Veil: cap on top + side drapes + back drape + shoulder drape, framing
@@ -350,8 +366,8 @@ function buildPerson(spec) {
     pushBox(tris, 0, 46, -7.5, 19, 16, 2.5, v); // back drape
     pushBox(tris, 0, 38, 1, 24, 4, 16, v); // shoulder drape
   } else if (spec.peci) {
-    // Black peci cap (Pak RT).
-    pushBox(tris, 0, 55, 0, 11, 4, 11, hexRgb('#1a1a1a'));
+    // Black peci cap (Pak RT) — bigger in round 6 (Paddy 9/10 point 5).
+    pushBox(tris, 0, 55, 0, 13, 5, 13, hexRgb('#1a1a1a'));
   } else if (spec.cap) {
     // Workshop cap with a brim.
     pushBox(tris, 0, 55, 0, 15, 4, 14, hexRgb(spec.cap));
@@ -371,13 +387,15 @@ function buildPerson(spec) {
   // a 3/4 angle — the tail must peek out past the head's west edge).
   if (spec.ponytail) {
     pushBox(tris, 0, 54, 0, 18, 5, 16, hair); // hair cap
-    pushBox(tris, -6, 40, -8.5, 7, 22, 3.5, hair); // tail down the back
-    pushBlob(tris, -6, 28, -8.5, 3.5, hair); // tail tip
+    // Tail down the back — thicker/longer in round 6 (Paddy 9/10 point 5:
+    // Sari's ponytail must read at the closer camera).
+    pushBox(tris, -6, 40, -8.5, 8, 24, 4.5, hair); // tail down the back
+    pushBlob(tris, -6, 27, -8.5, 4, hair); // tail tip
   }
   // Sanggul (Bu Tini): hair bun on top-back of the head.
   if (spec.sanggul) {
     pushBox(tris, 0, 54, 0, 18, 5, 16, hair); // hair cap
-    pushBox(tris, 0, 57, -3, 8, 5, 7, hair); // bun
+    pushBox(tris, 0, 57, -3, 9, 6, 8, hair); // bun (bigger, round 6)
   }
   return tris;
 }
@@ -604,11 +622,14 @@ function buildStatic(map) {
   shadows.push({ x: cx, z: cz, w: 122, d: 110 });
   // POS RONDA fascia: the GLB's 3D block letters are cut by the red roof
   // from the hero camera (Paddy audit 9/10 point 5) — cover them with a
-  // flat dark-green panel (measured letters x 194..254, y 55..62,
-  // z 1003..1005; board colour (2,55,12)) and a flat canvas sign in a
-  // clean font, which always reads.
-  pushBox(objects, 224, 58.5, 1005.5, 64, 10, 2, hexRgb('#02370c'));
-  signs.push({ x: 224, y: 55, z: 1008, halfW: 30, label: 'POS RONDA', labelEn: 'NIGHT POST', fontMax: 20 });
+  // flat dark-green panel (measured letters x 610..670, y 55..62,
+  // z 763..765; board colour (2,55,12)) and a flat canvas sign in a
+  // clean font, which always reads. Panel/sign follow centre(dc('ronda'))
+  // (640, 720) — the post moved to the intersection in round 6 (gomen:
+  // "ngapain ini pos ronda di sisi sungai"), so the old (224, 1005.5)
+  // coords are gone.
+  pushBox(objects, 640, 58.5, 765.5, 64, 10, 2, hexRgb('#02370c'));
+  signs.push({ x: 640, y: 55, z: 768, halfW: 30, label: 'POS RONDA', labelEn: 'NIGHT POST', fontMax: 20 });
   // Lantern beside the post (Paddy audit 8.5/10: show Sobri and the ronda
   // activity) — a lamp that glows at night so the post reads as a lived-in
   // night watch, not an empty sign.

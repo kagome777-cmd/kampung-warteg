@@ -74,16 +74,22 @@ export function buildMap(seed) {
     // Paddy audit 9.5/10 point 1: the old Row C ran north-south along
     // the x=31 road, so from the map shot it receded into the trees and
     // only 2 roofs read whole. An east-west row facing the market street
-    // reads as a neat kampung row from the south camera. Placed west of
-    // the stalls (x 23-29) so their fronts are not hidden behind the
-    // SAYUR/BUAH awnings; x=25 (was 24) so the westernmost house clears
-    // the left frame edge whole.
-    [23, 12, 0], [25, 12, 0], [27, 12, 0], [29, 12, 0],
-    // Row D — east side of the x=15 road, facing west (3 houses around
+    // reads as a neat kampung row from the south camera.
+    // SPACING 5 TILES (round-6 fix, Paddy 9/10 points 3-4): a Roblox house
+    // renders 160u wide (8.02u at scale 20) but the old 2-tile spacing
+    // made adjacent roofs intersect ("atap bertumpuk/pecah" in shot 1).
+    // At 5 tiles the houses just touch, never overlap. x=22,27 west of
+    // the x=31 road and x=35,40 east of it (a house centred on the road
+    // would straddle it; the gap at the road reads as a natural break).
+    // Row D's y=12 house meets Row N at the corner, so Row N starts at
+    // x=22 (the old x=19 house shared the corner plot with Row D).
+    [22, 12, 0], [27, 12, 0], [35, 12, 0], [40, 12, 0],
+    // Row D — east side of the x=15 road, facing west (2 houses around
     // the warteg junction, clear of the stall and the cover staging).
-    // (A 4th at [17, 18] was dropped: its north row sits on the pasar
-    // spur road y=18, so placement silently skipped it.)
-    [17, 12, -Math.PI / 2], [17, 14, -Math.PI / 2], [17, 16, -Math.PI / 2],
+    // (A 3rd at y=17 was dropped: its plot sits on the pasar spur road
+    // y=18, so placement silently skipped it; y=22 is inside the moved
+    // ronda district (x 16-23, y 20-24).)
+    [17, 7, -Math.PI / 2], [17, 12, -Math.PI / 2],
     // Row E — west side of the x=15 road, facing east (between masjid
     // and warteg)
     [12, 10, Math.PI / 2],
@@ -113,6 +119,10 @@ export function buildMap(seed) {
     (x >= 6 && x <= 15 && y >= 20 && y <= 23) || // warteg front
     (x >= 27 && x <= 31 && y >= 22 && y <= 25) || // kelontong front
     (x >= 33 && x <= 45 && y >= 20 && y <= 23) || // market front
+    (x >= 18 && x <= 42 && y >= 13 && y <= 16) || // Row N house fronts:
+    // the strip south of the house row must stay clear so the houses'
+    // walls + roofs read whole from the south camera (round 6, Paddy
+    // 9/10 point 3) — a scatter tree in front of a house hides its front
     (x >= 21 && x <= 26 && (y === 28 || y === 29 || y === 34 || y === 35)); // bridge sightline
   for (let i = 0; i < 150; i++) {
     const x = intBetween(rnd, 1, MAP_W - 2);

@@ -24,7 +24,13 @@ export const DISTRICTS = [
   { id: 'lapangan', name: 'Lapangan Bola', x: 30, y: 2, w: 14, h: 9, ground: '#7fae56', label: 'LAPANGAN', labelEn: 'FOOTBALL FIELD' },
   { id: 'pasar', name: 'Pasar Pagi', x: 33, y: 14, w: 12, h: 8, ground: '#c98f5f', label: 'PASAR', labelEn: 'MORNING MARKET' },
   { id: 'jembatan', name: 'Jembatan Sungai', x: 18, y: 29, w: 12, h: 6, ground: '#8fae9e', label: 'SUNGAI', labelEn: 'RIVER BRIDGE' },
-  { id: 'ronda', name: 'Pos Ronda', x: 3, y: 27, w: 8, h: 6, ground: '#a8896a', label: 'POS RONDA', labelEn: 'NIGHT POST' },
+  // Pos ronda MOVED round 6 (gomen via Paddy: "ngapain ini pos ronda di
+  // sisi sungai") — from the riverbank (x 3, y 27) to the north-east corner
+  // of the warteg intersection (x 16, y 20), across the road from the
+  // warteg per the design ("Di seberang: pos ronda"), facing the main road
+  // and aligned with the house rows. The old spot sat ON the river tiles
+  // (y 30-32); the river now flows continuously there.
+  { id: 'ronda', name: 'Pos Ronda', x: 16, y: 20, w: 8, h: 5, ground: '#a8896a', label: 'POS RONDA', labelEn: 'NIGHT POST' },
   { id: 'bengkel', name: 'Warung Kopi & Bengkel', x: 36, y: 27, w: 10, h: 6, ground: '#b08a5a', label: 'BENGKEL', labelEn: 'WORKSHOP & CAFÉ' },
 ];
 

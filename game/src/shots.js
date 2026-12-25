@@ -88,13 +88,14 @@ export function stageShot(name, G) {
     // rantang read at 3/4, clear of the queue and the raised etalase.
     // 14.5 (not 9.5): the old spot hid her behind Bu Tini and the
     // counter; the east end is open and the warteg + mosque sit behind.
-    // Bu Tini at the counter's FAR EAST end (16, 21), beside Sari and
-    // clear of the queue — the old spot (8, 20) hid her behind the sign
-    // and the customers, and (14, 20) hid her behind Sari (only 16px
-    // apart in x, Sari closer to the camera). At (16, 21) she stands
-    // east of Sari, south of the Row D house, her green kebaya + sanggul
-    // + apron reading against the grass. (Paddy audit 9.5/10 point 2).
-    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 16, ty: 21 } : n));
+    // Bu Tini BEHIND THE COUNTER (round 6, Paddy 9/10 point 2): the
+    // correct warteg seller position — at the counter's centre (10, 19.5),
+    // between the stall front and the counter, her green kebaya + sanggul
+    // + apron reading above the counter top, clear of the queue (the old
+    // spot (16, 21) stood her far east, away from the counter, looking
+    // like a customer). The shelf/food ride above her head, so nothing
+    // covers her; the queue's sightline clears her (she reads over it).
+    G.neighbours = G.neighbours.map((n) => (n.id === 'tini' ? { ...n, tx: 10, ty: 19.5 } : n));
     // Sari is ON FOOT at the warteg (design: she walks, no motor/bicycle
     // in any shot — the old parked bike beside the stall is removed).
     cooking.jobs = [
@@ -116,17 +117,21 @@ export function stageShot(name, G) {
     }));
     // Closer camera + bigger people for the cover (Paddy audit 8.5/10:
     // "kamera lebih dekat, badan atas Bu Tini/Sari dan pelanggan terlihat").
-    // 0.78 (was 0.72): the wider frame keeps the warteg + mosque in shot
-    // now the camera centres on Sari at the counter's east end.
-    G.camZoom = 0.60; // closer for 1.7u readability (gomen scale fix): char ~86px, ratio vs house still <0.7
+    // 0.58 (was 0.60, tried 0.50): round 6 point 1 — the camera comes
+    // closer so faces/accessories read at the locked 1.7u scale (char
+    // ~95px); the body is NOT enlarged, the framing is. 0.50 was TOO
+    // close: the warteg roof was cut at the top and its walls hid behind
+    // the counter, so the building vanished. Pitch 30 (was 35) lifts the
+    // top ray so the roof peak + WARTEG sign fit.
+    G.camZoom = 0.60; // closer for 1.7u readability (gomen scale fix):
+    // char ~92px, ratio vs house still <0.7. 0.60 (was 0.58): the 0.58
+    // frame cut the warteg roof peak at the top edge; 0.60 fits the peak.
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = 0.9; // Sari at 3/4 (face + left side toward camera) —
     // face, ponytail, blue apron, jeans and rantang read, not just a
     // block head from above (Paddy audit 9/10 point 1).
-    G.camPitch = 35; // 3/4 camera (was 50° top-down). NOTE: 26° was tried
-    // and reverted — it put the sky in frame and hid the warteg building
-    // entirely, leaving the WARTEG sign floating; the mosque stays hidden
-    // behind the warteg roof from any south camera (see report).
+    G.camPitch = 30; // shallower 3/4 (was 35): the warteg roof peak + WARTEG
+    // sign fit the top edge at the closer zoom (at 35° the roof was cut)
     G.camSide = 70; // gentle 3/4 from the south-east
     // No panel: the cover shows the living warteg — customers with their
     // order bubbles, Sari among them, the rush banner in the HUD.
@@ -146,45 +151,48 @@ export function stageShot(name, G) {
     st.inventory = { beras: 2, telur: 2, sayur: 2, sambal: 1, gula: 1 };
     st.questsActive = ['q4'];
     st.dishes = { 'tempe-orek': 1 };
-    world.player.x = 40 * TILE;
-    world.player.y = 19.5 * TILE; // south edge of the pasar, stalls + Wulan
-    // and Bram ahead (north), road and river behind (south). 40 (was
-    // 38): two tiles east, so the Row C house row shifts right into the
-    // frame whole — at 38 the westernmost house roof was cut at the left
-    // edge (Paddy audit 9.5/10 point 1). Sari stands between the IKAN
-    // and BUMBU stalls, still centred in the market.
+    world.player.x = 32 * TILE;
+    world.player.y = 18 * TILE; // on the pasar spur road, CENTRED on the
+    // Row N house row. Round 6 restage 3 (Paddy 9/10 point 3): the (34,15)
+    // spot put Sari in front of the SAYUR sign (it hid her) and the
+    // houses were too close to fit 3 whole. At (32,18) with a WIDER
+    // camera the houses fit whole with margins, the warung reads whole
+    // at the left (not cut, not blocking Sari — she stands east of it),
+    // and the stalls read at the right. The wider shot is the trade for
+    // the house row: shot 2's job is the row + route, shots 1/3/4 carry
+    // the close faces (Paddy point 1).
     world.player.dir = -1;
-    // Wulan and Bram stand IN FRONT of their stalls (south side), not
-    // behind the awnings where only their name tags showed (Paddy audit
-    // 8.5/10: "Wulan dan Bram sembunyi di belakang lapak"). SAYUR stall is
-    // at x 1104, BUMBU at x 1392; both sellers stand at z 640, just south
-    // of the stall fronts.
+    // Wulan and Bram stand with Sari on the road (south side of the house
+    // row), not behind the awnings where only their name tags showed
+    // (Paddy audit 8.5/10: "Wulan dan Bram sembunyi di belakang lapak").
+    // They flank Sari in the foreground, the stalls behind them to the east.
     G.neighbours = G.neighbours.map((n) => {
-      if (n.id === 'wulan') return { ...n, tx: 34, ty: 19.5 };
-      if (n.id === 'bram') return { ...n, tx: 43, ty: 19.5 };
+      if (n.id === 'wulan') return { ...n, tx: 30, ty: 18 };
+      if (n.id === 'bram') return { ...n, tx: 34, ty: 18 };
       return n;
     });
     G.rush = null;
     G.customers = [];
     G.panel = null;
-    // Tighter crop on the market (Paddy audit 8.5/10: "foreground masih
-    // kosong") — the bottom of the frame shows the road and stalls instead
-    // of empty grass. 0.85 (was 0.70): pulled back so all three Row N
-    // houses (x=25-29, facing south toward the market street) come whole
-    // into the upper frame — at 0.70 their roofs were cut off at the top
-    // edge, at 0.80 the westernmost roof still grazed the left edge
-    // (Paddy audit 9.5/10 point 1). The old Row A rooftops no longer fill
-    // the foreground, so the wider view costs nothing.
-    G.camZoom = 0.75; // pulled back (was 0.65): Row N roof peaks were cut by the top frame edge; char ~69px still reads, ratio vs Row N still <0.7
+    // Round 6 (Paddy 9/10 points 1 + 3): the trio stand centred on the
+    // house row (32,18). Pitch 30° (was 35): the 35° top ray cut the
+    // roof peaks at this depth. Side 40°: gentle 3/4 from the south-east.
+    // 0.80 (was 0.62): WIDER, not closer — shot 2's job is the house row
+    // + route, and at 0.62 the frame was exactly as wide as 3 houses (0
+    // margin, one house always cut at an edge). At 0.80 all 4 Row N
+    // houses fit whole with ~70u margins and the warung reads whole at
+    // the left. Char ~73px — smaller, but the enlarged accessories
+    // (round 6 point 5) keep the rantang/basket/folder readable, and
+    // shots 1/3/4 carry the close faces (point 1).
+    G.camZoom = 0.80; // wider for the whole house row; char ~73px
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = 0.9; // Sari at 3/4 — her face, yellow shirt, blue
     // apron and rantang read (Paddy audit 9/10 point 1).
-    G.camPitch = 35; // 3/4 camera (was 50° top-down)
-    G.camSide = 220; // 3/4 from the south-east, angled well west so the
-    // Row N east-west row (facing south toward the market street) reads
-    // side-by-side across the left of frame, whole — at 180 the
-    // westernmost house roof still grazed the left edge (Paddy audit
-    // 9.5/10 point 1).
+    G.camPitch = 30; // shallower 3/4 (was 35): roof peaks fit the top edge
+    G.camSide = 20; // gentler 3/4 (was 40): at 40° the frame centre sat
+    // ~10u west of the house row's centre, so the left house touched the
+    // left edge and the right house hid behind the minimap. At 20° the
+    // row centres with margins on both sides. (was 70)
     return { screen: SCREEN_PLAY };
   }
   if (name === 'bridge-dusk') {
@@ -211,9 +219,11 @@ export function stageShot(name, G) {
     G.rush = null;
     G.customers = [];
     G.panel = null;
-    G.camZoom = 0.60; // closer for 1.7u readability (gomen scale fix) // pulled back (was 0.72): the narrow bridge + Karso
-    // at the north end + the riverbanks all read instead of the deck
-    // filling the frame diagonally and cutting off at the bottom.
+    G.camZoom = 0.48; // closer for 1.7u readability (round 6 point 1):
+    // char ~115px so Sari's face + walk pose + rantang read at dusk (was
+    // 0.60: at 0.60 she read from above/behind, face + walk pose
+    // unreadable — Paddy audit 9.5/10 point 3). The bridge + Karso at the
+    // north end + the riverbanks still read at 0.48.
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = 0.5; // Sari at 3/4 facing the camera — her face (both
     // eyes), ponytail, blue apron and rantang read at dusk (Paddy audit
@@ -238,28 +248,33 @@ export function stageShot(name, G) {
     st.inventory = { beras: 2, telur: 2, sayur: 1, sambal: 1, gula: 1 };
     st.questsActive = ['q3']; // Antar ke Pos Ronda, giver sobri
     st.dishes = { 'telur-balado': 2 };
-    world.player.x = 5 * TILE;
-    world.player.y = 31.5 * TILE; // just SOUTH of the ronda post (the post
-    // spans y 28.5-31.5 at scale 24) — Sari stands in front of it, visible
-    // to the south camera, not under its roof where she was hidden.
-    // 5 (was 5.5) and 31.5 (was 32.5): both a tile north, so Sari and
-    // Sobri stand clear of the (now smaller) dialogue panel — their
-    // peci, sarong and Sari's apron read (Paddy audit 9/10 point 5).
+    world.player.x = 20 * TILE;
+    world.player.y = 24.5 * TILE; // just SOUTH of the ronda post at its NEW
+    // home (round 6, gomen: "ngapain ini pos ronda di sisi sungai") — the
+    // post moved from the riverbank (x 3, y 27) to the north-east corner
+    // of the warteg intersection (x 16-23, y 20-24), centre (640, 720),
+    // facing the main road. Sari stands on the road in front of it,
+    // visible to the south camera, not under its roof where she was
+    // hidden. 20 (was 18): east of the tree at (18, 25) that hid her —
+    // at 18 the tree stood on the sightline from the camera; at 20 she
+    // stands clear of it, directly south of the post front, and her face,
+    // yellow shirt, blue apron and rantang read (Paddy audit 9/10 point 5).
     world.player.dir = 1;
     // Sari is ON FOOT at the ronda post (design: she walks, no motor or
     // bicycle in any shot — the old parked bike west of the post is gone).
-    // Pak RT stands his night watch IN FRONT of the ronda post (8, 31.5),
+    // Pak RT stands his night watch IN FRONT of the ronda post (22, 24.5),
     // not under its roof — the roof hid him from the south camera.
     // Right at the post, central in frame and clear of the dialogue panel
     // (which now sits at the bottom) — Paddy audit 8.5/10: "Sobri tidak
-    // terlihat di shot 4 padahal dialognya dari dia". 8 (was 7): a tile
-    // east, so he stands BESIDE the POS RONDA sign instead of behind it
-    // (the canvas sign covered his chest).
-    G.neighbours = G.neighbours.map((n) => (n.id === 'sobri' ? { ...n, tx: 8, ty: 31.5 } : n));
+    // terlihat di shot 4 padahal dialognya dari dia". 22 (was 8): east of
+    // the POS RONDA sign (640, 768) at the post's new home, not behind it
+    // (the canvas sign covered his chest); clear of the tree at (18, 25).
+    G.neighbours = G.neighbours.map((n) => (n.id === 'sobri' ? { ...n, tx: 22, ty: 24.5 } : n));
     G.rush = null;
     G.customers = [];
     G.panel = null;
-    G.camZoom = 0.62; // closer for 1.7u readability (gomen scale fix)
+    G.camZoom = 0.50; // closer for 1.7u readability (round 6 point 1):
+    // char ~115px so Sobri's peci + sarong and Sari's face read (was 0.62)
     G.charScale = 1; // locked 1.7u (gomen Dec 25 ~14:41 WIB: no enlarging for readability)
     G.playerRotY = 0.5; // Sari at 3/4 — face and blue apron read.
     G.camPitch = 35; // 3/4 camera (was 50° top-down)
